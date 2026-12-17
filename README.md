@@ -2,7 +2,7 @@
 
 Read live captions over videos, podcasts, livestreams, and calls on your Mac. LiveCaption captures the audio your apps play and uses [Hex](https://anoma.ly/hex/) to recognize speech locally. The floating bar works independently of a player’s built-in subtitles.
 
-<img src="docs/LiveCaption.png" width="518" alt="LiveCaption with Hex ready, Start captions, and Save transcript off">
+<img src="docs/LiveCaption.png" width="448" alt="LiveCaption with Hex ready, Start captions, and Save transcript off">
 
 **Live-only by default.** Captions disappear when you stop. Turn on **Save transcript** before starting if you want a copy of that session.
 
@@ -27,8 +27,8 @@ You need an Apple silicon Mac running macOS 15 or later, [Hex for Mac](https://a
 
 - Drag the caption bar to move it. Hover over it to adjust text size, open settings, or stop. Open **Settings** to adjust text size and background opacity. Drag either scale, or focus it and press the arrow keys, Home or End.
 - The menu bar’s caption bubble lets you start and stop, reopen the window, or enable **Click Through Captions** to reach controls behind the text. Turn click-through off in the same menu to drag again.
-- Drag the header or the line pattern to move the dashboard. Press **⌘ Return** to start or stop, **⌘ ,** for Settings and **⇧ ⌘ S** to toggle saving before a session. Closing the window leaves the app in the menu bar.
-- The overlay shows high-contrast text while the dashboard uses the Mac’s monospaced system font. Interface motion follows the macOS Reduce Motion setting.
+- Drag the header or the blank margin to move the dashboard. Press **⌘ Return** to start or stop, **⌘ ,** for Settings and **⇧ ⌘ S** to toggle saving before a session. Closing the window leaves the app in the menu bar.
+- The overlay shows high-contrast text while the dashboard uses the Mac’s monospaced system font. The card stays fixed when you open Settings or review a transcript. Controls respect macOS Reduce Motion.
 
 ## Save one session
 
@@ -79,7 +79,7 @@ swift test
 
 The default tests cover partial revisions, subtitle timing, Unicode wrapping, sample-rate conversion and ring buffer behavior. They require neither a running Hex instance nor audio permission. See [verification and release notes](docs/RELEASE.md) for integration tests and signing.
 
-Read the [contributing guide](CONTRIBUTING.md) and [security policy](SECURITY.md). The app has no third-party package dependencies. Its native SwiftUI controls adapt timing and interaction ideas from [Microinteractions](https://microinteractions.dev/) by Juan Di Nella.
+Read the [contributing guide](CONTRIBUTING.md) and [security policy](SECURITY.md). The app has no third-party package dependencies. Its native SwiftUI controls adapt timing and interaction ideas from [Microinteractions](https://microinteractions.dev/) by Juan Di Nella. The dashboard takes visual inspiration from [Marlay’s interactive portfolio card](https://x.com/onzeXBT/status/2129131159292698701).
 
 ## License
 

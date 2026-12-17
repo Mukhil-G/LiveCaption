@@ -77,7 +77,6 @@ final class Session {
       "native", firstNativeMS ?? -1, engine)
   }
   var hint = ""
-  var meter = Array(repeating: 0.0, count: 22)
   var elapsed = 0
   var size = UserDefaults.standard.object(forKey: "size") as? Double ?? 28 {
     didSet { UserDefaults.standard.set(size, forKey: "size") }
@@ -90,6 +89,7 @@ final class Session {
   @ObservationIgnored var hideOverlay: () -> Void = {}
   @ObservationIgnored var dismissWindow: () -> Void = {}
   @ObservationIgnored var minimizeWindow: () -> Void = {}
+  @ObservationIgnored var showAbout: () -> Void = {}
   @ObservationIgnored var showWindow: () -> Void = {}
   @ObservationIgnored private var listeningError: Error?
   @ObservationIgnored private var lastCaption = Date.distantPast
@@ -179,7 +179,6 @@ final class Session {
       phase = .idle
       worker = nil
       hideOverlay()
-      meter = Array(repeating: 0, count: meter.count)
       showWindow()
       if started, retain, !demo, hasTranscript, message == nil, playbackMS == nil {
         save(.txt)
@@ -307,8 +306,6 @@ final class Session {
     // Collect short frames for the preview while preserving the 60 ms
     // delivery cadence of the full stream.
     let tick = preview == nil ? 60 : 20
-    var lastMeter = 0
-    var meterPeak = 0.0
     var deadline = start
     while !stopRequested {
       try Task.checkCancellation()
@@ -328,13 +325,6 @@ final class Session {
       cursor += samples.count
       elapsed = Int(start.duration(to: .now).components.seconds)
       let peak = Double(samples.reduce(Float.zero) { max($0, abs($1)) })
-      meterPeak = max(meterPeak, peak)
-      if cursor - lastMeter >= 960 {
-        lastMeter = cursor
-        meter.removeFirst()
-        meter.append(min(1, sqrt(meterPeak) * 1.7))
-        meterPeak = 0
-      }
       if peak > 0.001 {
         lastSound = .now
         if firstSoundMS == nil { firstSoundMS = measuredMS }

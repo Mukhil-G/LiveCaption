@@ -14,7 +14,7 @@ struct Overlay: View {
           HStack(spacing: 16) {
             Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").foregroundStyle(
               Color.white)
-            Text(session.status.uppercased()).foregroundStyle(Color.white)
+            Text(session.status).foregroundStyle(Color.white)
             Button {
               session.size = max(16, size - 2)
             } label: {
@@ -33,7 +33,7 @@ struct Overlay: View {
             Button {
               session.stop()
             } label: {
-              Label("STOP", systemImage: "stop.fill")
+              Label("Stop", systemImage: "stop.fill")
             }
           }
           .buttonStyle(Press()).font(.mono(13))

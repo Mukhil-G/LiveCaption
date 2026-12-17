@@ -60,6 +60,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       self?.panel = nil
       self?.item.button?.contentTintColor = nil
     }
+    session.showAbout = { [weak self] in self?.about() }
     session.showWindow = { [weak self] in self?.show() }
 
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)

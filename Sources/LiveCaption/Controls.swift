@@ -1,10 +1,11 @@
 import SwiftUI
 
 extension Color {
-  static let ink = Color(red: 0.193, green: 0.24, blue: 0.292)
-  static let paper = Color(red: 0.996, green: 0.996, blue: 0.989)
-  static let muted = Color(red: 0.32, green: 0.374, blue: 0.432)
-  static let rule = Color.ink.opacity(0.55)
+  static let ink = Color(white: 0.10)
+  static let paper = Color.white
+  static let muted = Color(white: 0.38)
+  static let rule = Color.ink.opacity(0.13)
+  static let stock = Color(white: 0.957)
 }
 
 extension Font {
@@ -16,41 +17,6 @@ extension Font {
 extension Animation {
   static func quint(_ seconds: Double) -> Animation {
     .timingCurve(0.23, 1, 0.32, 1, duration: seconds)
-  }
-}
-
-// The linework doubles as an input meter. Its resting state needs no timer.
-struct Coil: View {
-  let session: Session
-  @Environment(\.accessibilityReduceMotion) var reduced
-  @State private var y: CGFloat?
-
-  var body: some View {
-    Canvas { context, size in
-      let rows = max(1, Int((size.height / 12).rounded()))
-      let step = size.height / CGFloat(rows)
-      let w = size.width
-      for i in 0...rows {
-        let top = CGFloat(i) * step
-        let proximity = reduced ? 0 : max(0, 1 - abs((y ?? -100) - top) / 45)
-        let audio = !reduced && session.active ? session.meter[i % session.meter.count] : 0
-        let bend = step * (1 + proximity * 0.9 + audio * 1.2)
-        var line = Path()
-        line.move(to: CGPoint(x: w, y: top))
-        line.addCurve(
-          to: CGPoint(x: 0, y: top + bend * 0.54),
-          control1: CGPoint(x: w * 0.63, y: top), control2: CGPoint(x: 1, y: top - 1))
-        line.addCurve(
-          to: CGPoint(x: w, y: top + step),
-          control1: CGPoint(x: 0, y: top + bend), control2: CGPoint(x: w * 0.7, y: top + step))
-        line.addLine(to: CGPoint(x: 0, y: top))
-        context.stroke(line, with: .color(.ink), lineWidth: 0.73)
-      }
-    }
-    .clipped().contentShape(Rectangle()).gesture(WindowDragGesture())
-    .onContinuousHover { phase in
-      if case .active(let p) = phase { y = p.y } else { y = nil }
-    }.accessibilityHidden(true)
   }
 }
 
@@ -69,15 +35,10 @@ struct Arrow: View {
 }
 
 struct Press: ButtonStyle {
-  @Environment(\.accessibilityReduceMotion) var reduced
   @Environment(\.isEnabled) var enabled
-  let scale: Double
-  init(_ scale: Double = 0.97) { self.scale = scale }
+
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .opacity(enabled ? configuration.isPressed ? 0.72 : 1 : 0.47)
-      .scaleEffect(configuration.isPressed && !reduced ? scale : 1)
-      .animation(reduced ? nil : .quint(0.16), value: configuration.isPressed)
+    configuration.label.opacity(enabled ? configuration.isPressed ? 0.62 : 1 : 0.47)
   }
 }
 
@@ -90,51 +51,21 @@ struct PrimaryAction: View {
 
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 12) {
+      HStack(spacing: 7) {
+        Text(title).font(.mono(18, .medium))
         Arrow(extended: hover || focus)
-        Text(title).font(.mono(16, .medium)).tracking(0.6)
-        Spacer()
-        Image(systemName: "command").font(.system(size: 12))
-        Image(systemName: "return").font(.system(size: 12)).padding(.leading, -8)
       }
-      .padding(.horizontal, 17).frame(height: 48)
+      .padding(.horizontal, 9).padding(.vertical, 5)
       .foregroundStyle(Color.paper)
-      .background(Color.ink.brightness(hover || focus ? -0.09 : 0))
+      .background(Color.ink)
+
       .animation(
-        reduced || focus ? nil : .timingCurve(0.19, 1, 0.22, 1, duration: 0.19), value: hover
+        reduced || focus ? nil : .timingCurve(0.19, 1, 0.22, 1, duration: 0.12), value: hover
       )
-      .contentShape(Rectangle())
+      .frame(height: 44).contentShape(Rectangle())
     }
-    .buttonStyle(Press(0.96)).focused($focus).onHover { hover = $0 }
+    .buttonStyle(Press()).focused($focus).onHover { hover = $0 }
     .keyboardShortcut(.return, modifiers: .command)
-    .accessibilityLabel(title)
-  }
-}
-
-// https://microinteractions.dev/text-swap/
-struct Swap: View {
-  let title: String
-  let alternate: String
-  let action: () -> Void
-  @State private var hover = false
-  @FocusState private var focus: Bool
-  @Environment(\.accessibilityReduceMotion) var reduced
-
-  var body: some View {
-    let swap = hover || focus
-    Button(action: action) {
-      ZStack {
-        Text(title)
-          .opacity(swap ? 0 : 1).blur(radius: swap && !reduced ? 5 : 0)
-          .offset(y: swap && !reduced ? 20 : 0)
-        Text(alternate)
-          .opacity(swap ? 1 : 0).blur(radius: !swap && !reduced ? 5 : 0)
-          .offset(y: !swap && !reduced ? -20 : 0)
-      }
-      .animation(focus ? nil : .quint(reduced ? 0.15 : hover ? 0.22 : 0.16), value: hover)
-      .clipped().frame(height: 36).contentShape(Rectangle())
-    }
-    .focused($focus).buttonStyle(Press()).onHover { hover = $0 }
     .accessibilityLabel(title)
   }
 }
@@ -153,30 +84,33 @@ struct Setting: View {
       HStack(spacing: 10) {
         Text(title)
         Spacer()
-        Text(enabled ? "ON" : "OFF").font(.mono(13, .medium)).transaction { $0.animation = nil }
+        Text(enabled ? "On" : "Off").foregroundStyle(Color.muted).font(.mono(13)).transaction {
+          $0.animation = nil
+        }
         ZStack(alignment: .leading) {
-          Rectangle().strokeBorder(Color.ink, lineWidth: 1).frame(width: 34, height: 18)
-          Rectangle().fill(Color.ink).frame(width: 12, height: 12).offset(x: enabled ? 19 : 3)
-            .animation(
-              reduced || NSApp.currentEvent?.type == .keyDown ? nil : .quint(0.25), value: enabled)
-        }.frame(width: 34)
-      }.frame(height: 36).background(Color.ink.opacity(hover ? 0.055 : 0)).contentShape(Rectangle())
-    }.buttonStyle(Press(1)).onHover { hover = $0 }
+          RoundedRectangle(cornerRadius: 3).fill(Color.ink.opacity(enabled ? 1 : 0.15)).frame(
+            width: 32, height: 16)
+          RoundedRectangle(cornerRadius: 1).fill(Color.white).frame(width: 12, height: 12).offset(
+            x: enabled ? 18 : 2
+          )
+          .animation(
+            reduced || NSApp.currentEvent?.type == .keyDown ? nil : .quint(0.13), value: enabled)
+        }.frame(width: 32)
+      }.frame(height: 34).background(Color.ink.opacity(hover ? 0.055 : 0)).contentShape(Rectangle())
+    }.buttonStyle(Press()).onHover { hover = $0 }
       .accessibilityLabel(title).accessibilityValue(enabled ? "On" : "Off")
       .accessibilityAddTraits(enabled ? .isSelected : [])
   }
 }
 
 // Native slider interaction with direct value tracking and a responsive scale.
-// https://microinteractions.dev/edge-aware-tooltip/  https://microinteractions.dev/tick-rail/
+// https://microinteractions.dev/edge-aware-tooltip/
 struct Scale: View {
   let title: String
   @Binding var value: Double
   let range: ClosedRange<Double>
   let step: Double
   let suffix: String
-  @Environment(\.accessibilityReduceMotion) var reduced
-  @State private var pointer: CGFloat?
   @FocusState private var focus: Bool
 
   var body: some View {
@@ -190,11 +124,8 @@ struct Scale: View {
         let count = Int(((range.upperBound - range.lowerBound) / step).rounded())
         ZStack(alignment: .topLeading) {
           ForEach(0...count, id: \.self) { index in
-            let distance = abs((pointer ?? -100) - CGFloat(index))
-            let weight = (1 + cos(.pi * min(1, distance / 3))) / 2
             Rectangle().fill(Color.muted)
-              .frame(width: 1, height: 7 + weight * 8)
-              .animation(reduced ? nil : .quint(0.16), value: pointer)
+              .frame(width: 1, height: 7)
               .position(x: 12 + Double(index) / Double(count) * (width - 24), y: 32)
           }
           Rectangle().fill(Color.ink).frame(width: 4, height: 17).position(x: x, y: 32)
@@ -223,13 +154,7 @@ struct Scale: View {
           .accessibilityRepresentation {
             Slider(value: $value, in: range, step: step) { Text(title) }.accessibilityValue(label)
           }
-          .onContinuousHover { phase in
-            if case .active(let point) = phase {
-              pointer = (point.x - 12) / (width - 24) * CGFloat(count)
-            } else {
-              pointer = nil
-            }
-          }.overlay {
+          .overlay {
             if focus { Rectangle().stroke(Color.ink, lineWidth: 1).allowsHitTesting(false) }
           }
       }.frame(height: 44)
