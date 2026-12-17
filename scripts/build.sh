@@ -20,7 +20,7 @@ else
   codesign --force --options runtime --sign - "$app"
 fi
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "$work/LiveCaption-macOS.zip"
+ditto -c -k --norsrc --keepParent "$app" "$work/LiveCaption-macOS.zip"
 mkdir -p dist/LiveCaption.app
 rsync -a --delete "$app/" dist/LiveCaption.app/
 mv "$work/LiveCaption-macOS.zip" dist/

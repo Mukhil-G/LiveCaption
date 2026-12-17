@@ -74,10 +74,12 @@ struct ToolButton: View {
 extension View {
   func panel(opacity: Double = 1, floating: Bool = false) -> some View {
     background {
-      let shape = RoundedRectangle(cornerRadius: 15)
-      shape.fill(Color.white.opacity(opacity))
-        .overlay { if floating { shape.strokeBorder(Color.rule) } }
-        .shadow(color: .black.opacity(floating ? 0.16 : 0.04), radius: floating ? 5 : 2, y: 1)
+      if opacity > 0 {
+        let shape = RoundedRectangle(cornerRadius: 15)
+        shape.fill(Color.white.opacity(opacity))
+          .overlay { if floating { shape.strokeBorder(Color.rule) } }
+          .shadow(color: .black.opacity(floating ? 0.16 : 0.04), radius: floating ? 5 : 2, y: 1)
+      }
     }
   }
 }

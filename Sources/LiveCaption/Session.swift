@@ -85,6 +85,9 @@ final class Session {
   var opacity = UserDefaults.standard.object(forKey: "opacity") as? Double ?? 0.88 {
     didSet { UserDefaults.standard.set(opacity, forKey: "opacity") }
   }
+  var textOnly = UserDefaults.standard.bool(forKey: "textOnly") {
+    didSet { UserDefaults.standard.set(textOnly, forKey: "textOnly") }
+  }
 
   @ObservationIgnored var showOverlay: () -> Void = {}
   @ObservationIgnored var hideOverlay: () -> Void = {}

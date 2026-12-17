@@ -26,7 +26,7 @@ xcrun stapler validate "$app"
 spctl --assess --type execute --verbose "$app"
 cd dist
 archive="LiveCaption-$version-macOS-$arch.zip"
-ditto -c -k --keepParent LiveCaption.app "$archive"
+ditto -c -k --sequesterRsrc --keepParent LiveCaption.app "$archive"
 shasum -a 256 "$archive" > "$archive.sha256"
 shasum -a 256 -c "$archive.sha256"
 echo "Verified dist/$archive and its checksum"

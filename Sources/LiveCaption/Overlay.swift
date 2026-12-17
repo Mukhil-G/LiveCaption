@@ -27,9 +27,9 @@ struct Overlay: View {
               .onChange(of: lines, initial: true) { _, _ in session.displayedCaption(lines) }
           }
         }
-        .shadow(color: .white.opacity(max(0, 1 - opacity * 1.5)), radius: 1)
+        .modifier(CaptionStyle(textOnly: session.textOnly, opacity: opacity))
         .padding(.horizontal, 18).padding(.vertical, 10)
-        .panel(opacity: opacity, floating: true)
+        .panel(opacity: session.textOnly ? 0 : opacity, floating: true)
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
       }
@@ -51,6 +51,12 @@ struct Overlay: View {
       ToolButton(title: "Larger text", icon: "textformat.size.larger", iconOnly: true) {
         session.size = min(52, session.size + 2)
       }.disabled(session.size >= 52).help("Larger text")
+      ToolButton(
+        title: session.textOnly ? "Show background" : "Text only",
+        icon: session.textOnly ? "rectangle" : "rectangle.fill", iconOnly: true
+      ) {
+        session.textOnly.toggle()
+      }.help(session.textOnly ? "Show background" : "Text only")
       ToolButton(title: "Caption settings", icon: "slider.horizontal.3", iconOnly: true) {
         session.adjusting = true
         session.showWindow()
@@ -83,5 +89,23 @@ struct Overlay: View {
       start += count
     }
     return lines.suffix(3).joined(separator: "\n")
+  }
+}
+
+private struct CaptionStyle: ViewModifier {
+  let textOnly: Bool
+  let opacity: Double
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if textOnly {
+      content.foregroundStyle(.white)
+        .shadow(color: .black, radius: 0.6, x: -0.7)
+        .shadow(color: .black, radius: 0.6, x: 0.7)
+        .shadow(color: .black, radius: 0.6, y: -0.7)
+        .shadow(color: .black, radius: 1, y: 1)
+        .shadow(color: .black.opacity(0.7), radius: 3, y: 2)
+    } else {
+      content.shadow(color: .white.opacity(max(0, 1 - opacity * 1.5)), radius: 1)
+    }
   }
 }

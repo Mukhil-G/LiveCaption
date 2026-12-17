@@ -122,8 +122,20 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
           let text = (session.caption as NSString).size(withAttributes: [.font: font])
           panel.setContentSize(NSSize(width: ceil(text.width) + 96, height: ceil(text.height) + 84))
           try? await Task.sleep(for: .milliseconds(300))
+          let initialStyle = session.textOnly
+          let initialOpacity = session.opacity
+          panel.ignoresMouseEvents = true
+          session.textOnly = false
+          try? await Task.sleep(for: .milliseconds(200))
           snapshot(window, "settings")
           snapshot(panel, "caption")
+          session.textOnly = true
+          try? await Task.sleep(for: .milliseconds(200))
+          snapshot(window, "settings-text-only")
+          snapshot(panel, "text-only")
+          let persisted = Session().textOnly
+          session.textOnly = initialStyle
+          guard persisted, session.opacity == initialOpacity else { exit(1) }
           for size in [16.0, 28.0, 52.0] {
             let font = NSFont.monospacedSystemFont(ofSize: size, weight: .medium)
             for width in [320.0, 836.0] {

@@ -27,14 +27,16 @@ If you used an earlier build, macOS may prompt again for audio access under the 
 
 ## While watching
 
+**Watching silently?** Mute your Mac’s speakers and leave audio enabled in the player. LiveCaption can still hear system playback. Muting the video or browser tab itself can silence the audio the app needs.
+
 <img src="docs/Overlay.png" width="495" alt="Monochrome floating caption with sample text">
 
 The clock shows the current or last session duration. The dashboard stays open during **Sample**. Starting system captions hides the dashboard. Choose **Show LiveCaption** from the menu bar to see it again.
 
-- Drag the caption bar to move it. Hover over it to adjust text size, open settings, or stop. Open **Settings** to adjust text size and background opacity. Drag a dial up or right to increase its value, or use the plus and minus buttons. Focus a dial to use the arrow keys, Home or End.
+- Drag the caption bar to move it. Hover over it to adjust text size, switch the background on or off, open settings, or stop. Open **Settings** to adjust text size and background opacity. Drag a dial up or right to increase its value, or use the plus and minus buttons. Focus a dial to use the arrow keys, Home or End.
 - The menu bar’s caption bubble lets you start and stop, reopen the window, or enable **Click Through Captions** to reach controls behind the text. Turn click-through off in the same menu to drag again.
 - Drag the header or the blank margin to move the dashboard. Press **⌘ Return** to start or stop, **⌘ ,** for Settings and **⇧ ⌘ S** to toggle saving before a session. Closing the window leaves the app in the menu bar.
-- Captions use the same monospaced type as the dashboard on a translucent white background. Turn on Reduce Transparency in macOS for a solid background. Settings and opted-in transcripts expand below the controls. Controls respect Reduce Motion.
+- Turn on **Text only** in Settings for white lettering with a dark outline and no panel. Turn it off to restore the light background at your previous opacity. The app remembers your choice. Reduce Transparency makes the panel solid when shown. Settings and opted-in transcripts expand below the controls. Controls respect Reduce Motion.
 
 ## Save one session
 

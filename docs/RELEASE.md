@@ -78,7 +78,7 @@ The two development runs had identical final text with seven word edits per 253 
 
 ### App and overlay
 
-Run `swift build && .build/debug/LiveCaption --check-layout` for a visual check without using a live stream. It writes dashboard, settings and sample caption snapshots to `.build/` and checks that the latest words stay visible at three text sizes on narrow and wide displays.
+Run `swift build && .build/debug/LiveCaption --check-layout` for a visual check without using a live stream. It writes dashboard, settings and sample caption snapshots to `.build/` including both caption styles, checks that Text only persists without changing opacity, and checks that the latest words stay visible at three text sizes on narrow and wide displays.
 
 ```sh
 swift build
@@ -96,7 +96,7 @@ open -W --stdout "$PWD/.build/audio-check.log" dist/LiveCaption.app --args --che
 cat .build/audio-check.log
 ```
 
-Quit existing LiveCaption instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback.
+Quit existing LiveCaption instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback. Repeat with macOS output muted and the player audio enabled, then restore the previous mute setting.
 
 The app checks also report millisecond offsets from capture start. `sound` is the first batch with a peak above 0.001, `overlay` is the first SwiftUI caption appearance, and `native` is the first text event from the standard stream. A missing measurement is shown as −1. The live check generates the sentence before starting capture, launches afplay as a separate process, and measures the first appearance of “Welcome” from that launch. This includes player startup and output buffering. On version 0.3, a quiet desktop run measured 991 ms from player launch to “Welcome”. From capture start, sound arrived at 381 ms, overlay text at 1,024 ms, and the first native text at 2,377 ms. Two earlier attempts showed “Welcome” but failed the two-word final-text check. Another output process was active when we checked after the second failure. The system tap mixes all playback, so concurrent speech can interfere. The measured result depends on source and model readiness.
 
@@ -107,6 +107,7 @@ The app checks also report millisecond offsets from capture start. `sound` is th
 - Play a long video in a browser and a native player. Check full screen, multiple displays, headphones, and sleep/wake. Verify resume by restarting the session after output changes.
 - Confirm **Save transcript** is off at launch. Stop a live-only session and check that the overlay and text disappear. Enable saving, run a second session, cancel the file dialog, and confirm the text can still be exported. Verify a new session defaults to off.
 - Test the settings dials with the pointer, keyboard and VoiceOver. Check Reduce Motion, the menu-bar controls, and the close and minimize buttons.
+- Toggle Text only in Settings and on the floating bar over both light and dark footage. Verify that the entire panel disappears, the controls remain reachable, and turning it off restores the previous opacity.
 - Check overlay drag, click-through, Stop, copy, and all three export formats. Load SRT and VTT in a player and review cue timing.
 - Close Hex mid-stream and confirm a clear error. Reopen it, then start again.
 - Review any screenshots for personal data. Never include Hex discovery files, tokens, or real session recordings in issues.

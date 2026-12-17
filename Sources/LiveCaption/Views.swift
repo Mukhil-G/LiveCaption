@@ -142,10 +142,15 @@ struct Dashboard: View {
       HStack(spacing: 58) {
         Dial(title: "Text size", value: $session.size, range: 16...52, step: 2, unit: " pt")
         Dial(title: "Background", value: $session.opacity, range: 0.2...1, step: 0.02, unit: "%")
+          .disabled(session.textOnly).opacity(session.textOnly ? 0.35 : 1)
       }
-      Setting(title: "Fast previews", enabled: $session.fastEnabled).font(.mono(12))
-        .disabled(session.active)
-        .help("Parakeet Unified English only. Uses more energy and memory.")
+      HStack(spacing: 24) {
+        Setting(title: "Fast previews", enabled: $session.fastEnabled)
+          .disabled(session.active)
+          .help("Parakeet Unified English only. Uses more energy and memory.")
+        Setting(title: "Text only", enabled: $session.textOnly)
+          .help("Show outlined white captions without a background.")
+      }.font(.mono(12))
     }
   }
 
