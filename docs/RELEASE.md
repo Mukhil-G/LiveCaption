@@ -80,10 +80,11 @@ The two development runs had identical final text with seven word edits per 253 
 
 ```sh
 swift build
+"$(swift build --show-bin-path)/LiveCaption" --check-private
 "$(swift build --show-bin-path)/LiveCaption" --check-demo
 ```
 
-This debug-only check runs the silent sample through the UI and writes snapshots of the app’s own views to `.build/`. Inspect welcome.png, overlay.png, and transcript.png. It does not take a desktop screenshot.
+Both checks use synthesized speech and capture only the app’s own views. `--check-private` starts with default settings, waits for a caption, stops, and fails if any draft, overlay text or transcript remains. `--check-demo` opts in for the sample, checks that the transcript is available and that the switch resets, and writes welcome.png, overlay.png and transcript.png in `.build/`. The timed replay also opts in for its fixture.
 
 ### Real system audio
 
@@ -101,6 +102,8 @@ The app checks also report millisecond offsets from capture start. `sound` is th
 
 - Check the permission prompt on a clean account, denial, and recovery after allowing capture.
 - Play a long video in a browser and a native player. Check full screen, multiple displays, headphones, and sleep/wake. Verify resume by restarting the session after output changes.
+- Confirm **Save transcript** is off at launch. Stop a live-only session and check that the overlay and text disappear. Enable saving, run a second session, cancel the file dialog, and confirm the text can still be exported. Verify a new session defaults to off.
+- Test the settings scales with the pointer, keyboard and VoiceOver. Check Reduce Motion, the menu-bar controls, and the close and minimize buttons.
 - Check overlay drag, click-through, Stop, copy, and all three export formats. Load SRT and VTT in a player and review cue timing.
 - Close Hex mid-stream and confirm a clear error. Reopen it, then start again.
 - Review any screenshots for personal data. Never include Hex discovery files, tokens, or real session recordings in issues.
@@ -109,22 +112,18 @@ The app checks also report millisecond offsets from capture start. `sound` is th
 
 The build script creates an ad hoc signed `dist/LiveCaption.app` and `dist/LiveCaption-macOS.zip`. This is for local development. The default ZIP has no Developer ID signature or Apple notarization. Rebuilding can cause macOS to ask for permission again.
 
-For a public binary, use an Apple Developer ID Application signing identity and a configured notarytool keychain profile. Follow [Apple’s distribution guidance](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). With those credentials set up locally, run the following from the repository root.
+### Source release
+
+A source-only release needs the tracked source, MIT license and build instructions. Run the offline tests and integration checks above, inspect the staged files, and archive a clean commit. Verify that `.build`, `dist`, credentials and fixture audio are absent. On a clean Apple silicon Mac with Xcode, open the archive and run the README build steps. The app locates a separately installed Hex.
+
+### Developer ID release
+
+Use a clean checkout on Apple silicon with an Apple Developer ID Application identity and a configured notarytool keychain profile. Follow [Apple’s distribution guidance](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) and [notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow). Run this from the repository root when ready to submit the signed bundle to Apple.
 
 ```sh
 export SIGNING_IDENTITY='Developer ID Application: YOUR NAME (TEAMID)'
-./scripts/build.sh
-xcrun notarytool submit dist/LiveCaption-macOS.zip --keychain-profile LiveCaption --wait
+export NOTARY_PROFILE='LiveCaption'
+./scripts/release.sh
 ```
 
-Confirm the submission is accepted before continuing.
-
-```sh
-xcrun stapler staple dist/LiveCaption.app
-xcrun stapler validate dist/LiveCaption.app
-spctl --assess --type execute --verbose dist/LiveCaption.app
-ditto -c -k --keepParent dist/LiveCaption.app dist/LiveCaption-notarized.zip
-shasum -a 256 dist/LiveCaption-notarized.zip
-```
-
-Test the downloaded archive on a clean Mac. Publish the notarized ZIP and checksum together. A source-only release can use the build instructions in the README.
+The script runs offline tests, signs the hardened app with a timestamp, verifies the signing requirement, submits to Apple, staples and validates the ticket, checks Gatekeeper and creates a versioned ZIP with a SHA-256 checksum. It does not publish a release. Keep credentials in Keychain. Test the downloaded, versioned archive on a clean Mac before publishing it together with the checksum. The unversioned development ZIP is created before stapling.

@@ -9,7 +9,7 @@ private func event(_ json: String) throws -> StreamEvent {
 }
 
 @Test func revisionsAndReplay() throws {
-  var transcript = Transcript()
+  var transcript = Transcript(keepingHistory: true)
   transcript.apply(
     try event(#"{"type":"partial","segment":0,"stable":"Hello","tentative":" worm"}"#))
   #expect(transcript.text == "Hello worm")
@@ -32,7 +32,7 @@ private func event(_ json: String) throws -> StreamEvent {
 }
 
 @Test func subtitleFormats() {
-  var transcript = Transcript()
+  var transcript = Transcript(keepingHistory: true)
   transcript.finalize([
     Segment(segment: 1, startMs: 3_661_002, endMs: 3_662_345, text: "One < two & three")
   ])
@@ -45,7 +45,7 @@ private func event(_ json: String) throws -> StreamEvent {
 }
 
 @Test func longCuesPreserveWindowAndWords() {
-  var transcript = Transcript()
+  var transcript = Transcript(keepingHistory: true)
   let long = String(repeating: "音", count: 168)
   transcript.finalize([Segment(segment: 0, startMs: 300, endMs: 6300, text: long)])
   let cues = transcript.export(.srt)
@@ -86,4 +86,29 @@ func resamplingMaintainsCadence(rate: Int) throws {
   #expect(!ringFailed(ring))
   for _ in 0..<60 { ringPush(ring, dest, dest.count) }
   #expect(ringFailed(ring))
+}
+
+@Test func liveOnlyIsBoundedAndDoesNotExport() throws {
+  var history = Transcript()
+  for id in 0..<100 {
+    history.apply(
+      try event(#"{"type":"segment","segment":\#(id),"text":"word","startMs":0,"endMs":100}"#))
+  }
+  #expect(history.segments.map(\.id) == [98, 99])
+  history.apply(try event(#"{"type":"partial","segment":100,"stable":"draft"}"#))
+  #expect(history.latest == "word word draft")
+  for format in Transcript.Format.allCases { #expect(history.export(format).isEmpty) }
+  let last = history.segments
+  history.endSession()
+  #expect(history.text.isEmpty)
+  history.finalize(last)
+  #expect(history.text.isEmpty)
+}
+
+@Test func optInKeepsFinalTranscriptOnlyForThatSession() {
+  var history = Transcript(keepingHistory: true)
+  history.finalize([Segment(segment: 0, startMs: 0, endMs: 200, text: "Saved")])
+  history.endSession()
+  #expect(history.export(.txt) == "Saved\n")
+  #expect(!Transcript().keepingHistory)
 }

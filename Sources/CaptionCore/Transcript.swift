@@ -13,7 +13,17 @@ public struct Transcript: Sendable {
   public private(set) var draft = ""
   private var draftID = -1
 
-  public init() {}
+  public let keepingHistory: Bool
+
+  public init(keepingHistory: Bool = false) {
+    self.keepingHistory = keepingHistory
+  }
+
+  // A closed session without consent must leave no transcript, even if
+  // Hex sent a final result or the session ended on an error.
+  public mutating func endSession() {
+    if !keepingHistory { self = Transcript() }
+  }
 
   public mutating func apply(_ event: StreamEvent) {
     guard let id = event.segment, id > (segments.last?.id ?? -1) else { return }
@@ -25,12 +35,13 @@ public struct Transcript: Sendable {
       let end = event.endMs, let text = event.text
     {
       segments.append(Segment(segment: id, startMs: start, endMs: end, text: text))
+      if !keepingHistory, segments.count > 2 { segments.removeFirst() }
       if draftID <= id { draft = "" }
     }
   }
 
   public mutating func finalize(_ finished: [Segment]) {
-    segments = finished
+    segments = keepingHistory ? finished : []
     draft = ""
     draftID = -1
   }
@@ -46,6 +57,7 @@ public struct Transcript: Sendable {
   public enum Format: String, CaseIterable, Sendable { case txt, srt, vtt }
 
   public func export(_ format: Format) -> String {
+    guard keepingHistory else { return "" }
     if format == .txt { return text + "\n" }
     func time(_ ms: Int) -> String {
       String(

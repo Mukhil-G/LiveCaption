@@ -1,6 +1,11 @@
 import CaptionCore
 import SwiftUI
 
+private final class DashboardWindow: NSWindow {
+  override var canBecomeKey: Bool { true }
+  override var canBecomeMain: Bool { true }
+}
+
 @main
 @MainActor
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
@@ -23,23 +28,32 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         .fixedSize()
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { [weak self] size in
           guard let window = self?.window else { return }
-          window.setContentSize(size)
+          let top = window.frame.maxY
+          var frame = NSRect(
+            x: window.frame.minX, y: top - size.height, width: size.width, height: size.height)
+          if let screen = window.screen {
+            frame.origin.y = max(frame.minY, screen.visibleFrame.minY)
+          }
+          window.setFrame(frame, display: true)
         })
     view.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
-    window = NSWindow(
+    window = DashboardWindow(
       contentRect: NSRect(origin: .zero, size: view.fittingSize),
-      styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+      styleMask: [.borderless, .miniaturizable],
       backing: .buffered, defer: false)
     window.title = "LiveCaption"
-    window.titleVisibility = .hidden
-    window.titlebarAppearsTransparent = true
-    window.appearance = NSAppearance(named: .darkAqua)
+    window.appearance = NSAppearance(named: .aqua)
+    window.backgroundColor = NSColor(Color.paper)
+    window.hasShadow = true
     window.isReleasedWhenClosed = false
-    window.isMovableByWindowBackground = true
+    window.isRestorable = false
+    window.isMovableByWindowBackground = false
     window.contentView = view
     window.setContentSize(view.fittingSize)
     window.center()
     window.delegate = self
+    session.dismissWindow = { [weak self] in self?.window.orderOut(nil) }
+    session.minimizeWindow = { [weak self] in self?.window.miniaturize(nil) }
     session.showOverlay = { [weak self] in self?.showOverlay() }
     session.hideOverlay = { [weak self] in
       self?.panel?.orderOut(nil)
@@ -55,6 +69,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     item.menu?.delegate = self
     let main = NSMenu()
     let appMenu = NSMenu()
+    appMenu.addItem(withTitle: "About LiveCaption", action: #selector(about), keyEquivalent: "")
+      .target = self
+    appMenu.addItem(.separator())
+    appMenu.addItem(withTitle: "Close Window", action: #selector(closeWindow), keyEquivalent: "w")
+      .target = self
+    appMenu.addItem(withTitle: "Minimize", action: #selector(minimize), keyEquivalent: "m").target =
+      self
     appMenu.addItem(
       withTitle: "Quit LiveCaption", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
@@ -77,12 +98,32 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       Task { await checkSystemAudio() }
     }
     #if DEBUG
-      if let i = CommandLine.arguments.firstIndex(of: "--check-words"),
+      if CommandLine.arguments.contains("--check-private") {
+        Task {
+          try? await Task.sleep(for: .seconds(1))
+          snapshot(window, "welcome")
+          guard !session.saveTranscript else { exit(1) }
+          session.start(demo: true)
+          for _ in 0..<100 where session.active && session.caption.isEmpty {
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          let appeared = !session.caption.isEmpty
+          session.stop()
+          for _ in 0..<100 where session.active { try? await Task.sleep(for: .milliseconds(100)) }
+          let passed =
+            appeared && session.message == nil && !session.active
+            && session.transcript.text.isEmpty && session.caption.isEmpty
+            && session.displayDraft.isEmpty && !session.hasTranscript && !session.saveTranscript
+          print(passed ? "Live-only check passed" : "Live-only check failed")
+          exit(passed ? 0 : 1)
+        }
+      } else if let i = CommandLine.arguments.firstIndex(of: "--check-words"),
         CommandLine.arguments.indices.contains(i + 1)
       {
         Task {
           session.replay = URL(fileURLWithPath: CommandLine.arguments[i + 1])
           try? await Task.sleep(for: .seconds(1))
+          session.saveTranscript = true
           session.start(demo: true)
           while session.active { try? await Task.sleep(for: .milliseconds(100)) }
           if let message = session.message {
@@ -96,6 +137,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Task {
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "welcome")
+          session.saveTranscript = true
           session.start(demo: true)
           try? await Task.sleep(for: .seconds(7))
           if let panel { snapshot(panel, "overlay") }
@@ -104,7 +146,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
           snapshot(window, "transcript")
           session.printTiming()
           print(session.transcript.text, session.message ?? "")
-          exit(session.transcript.text.isEmpty ? 1 : 0)
+          exit(session.hasTranscript && !session.saveTranscript && session.message == nil ? 0 : 1)
         }
       }
     #endif
@@ -141,6 +183,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       print("Could not generate the test phrase.")
       exit(1)
     }
+    session.saveTranscript = true
     session.start()
     for _ in 0..<200 where session.phase == .preparing {
       try? await Task.sleep(for: .milliseconds(100))
@@ -189,14 +232,37 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       keyEquivalent: "q")
   }
 
+  @objc private func about() {
+    NSApp.orderFrontStandardAboutPanel(options: [
+      .credits: NSAttributedString(string: "MIT License  ·  github.com/Mukhil-G/LiveCaption")
+    ])
+  }
+
+  @objc private func closeWindow() { session.dismissWindow() }
+  @objc private func minimize() { session.minimizeWindow() }
+
   @objc private func clickThrough() { panel?.ignoresMouseEvents.toggle() }
 
   @objc private func toggle() {
     if session.active { session.stop() } else { session.start() }
   }
 
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard
+      (session.active && session.saveTranscript)
+        || (session.hasTranscript && session.savedName == nil)
+    else { return .terminateNow }
+    let alert = NSAlert()
+    alert.messageText = "Quit without saving your transcript?"
+    alert.informativeText = "Any unsaved text will be lost."
+    alert.addButton(withTitle: "Keep LiveCaption open")
+    alert.addButton(withTitle: "Quit without saving")
+    return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+  }
+
   @objc private func show() {
     NSApp.activate(ignoringOtherApps: true)
+    if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
   }
 
@@ -213,6 +279,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     let panel = NSPanel(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered, defer: false)
+    panel.isRestorable = false
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = false
@@ -226,7 +293,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     view.sizingOptions = []
     panel.contentView = view
     self.panel = panel
-    item.button?.contentTintColor = .systemMint
+    item.button?.contentTintColor = .systemBlue
     window.orderOut(nil)
     panel.orderFrontRegardless()
   }

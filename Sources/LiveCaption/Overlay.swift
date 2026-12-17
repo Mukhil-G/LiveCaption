@@ -3,6 +3,7 @@ import SwiftUI
 struct Overlay: View {
   let session: Session
   @State private var hover = false
+  @Environment(\.accessibilityReduceMotion) var reduced
 
   var body: some View {
     GeometryReader { frame in
@@ -12,8 +13,8 @@ struct Overlay: View {
         if hover {
           HStack(spacing: 16) {
             Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").foregroundStyle(
-              Color.muted)
-            Text(session.status).foregroundStyle(Color.sea)
+              Color.white)
+            Text(session.status.uppercased()).foregroundStyle(Color.white)
             Button {
               session.size = max(16, size - 2)
             } label: {
@@ -32,17 +33,18 @@ struct Overlay: View {
             Button {
               session.stop()
             } label: {
-              Label("Stop", systemImage: "stop.fill")
+              Label("STOP", systemImage: "stop.fill")
             }
           }
-          .buttonStyle(.plain).font(.system(size: 14, weight: .medium))
+          .buttonStyle(Press()).font(.mono(13))
           .padding(.horizontal, 16).padding(.vertical, 9)
-          .background(Color.ink, in: Capsule())
+          .background(Color.ink)
+          .transition(.opacity)
         }
         Group {
           if lines.isEmpty {
             HStack(spacing: 10) {
-              Image(systemName: "waveform").foregroundStyle(Color.sea)
+              Image(systemName: "waveform").foregroundStyle(Color.white)
               Text(session.hint)
             }.font(.system(size: 16, weight: .medium))
           } else {
@@ -54,13 +56,14 @@ struct Overlay: View {
           }
         }
         .padding(.horizontal, 19).padding(.vertical, 10)
-        .background(.black.opacity(session.opacity), in: .rect(cornerRadius: 13))
+        .background(.black.opacity(session.opacity))
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
       }
       .foregroundStyle(.white)
       .contentShape(Rectangle())
       .onHover { hover = $0 }
+      .animation(reduced ? nil : .quint(hover ? 0.18 : 0.12), value: hover)
       .frame(width: frame.size.width, height: frame.size.height, alignment: .bottom)
     }
   }

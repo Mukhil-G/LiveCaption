@@ -12,7 +12,16 @@ final class Session {
   var connected = false
   var message: String?
   var engine = ""
-  var transcript = Transcript()
+  private(set) var transcript = Transcript()
+  var saveTranscript = false
+  private(set) var savedName: String?
+  var hasTranscript: Bool { !active && transcript.keepingHistory && !transcript.text.isEmpty }
+
+  func clearTranscript() {
+    guard !active else { return }
+    transcript = Transcript()
+    savedName = nil
+  }
   var caption = ""
   var fastEnabled = UserDefaults.standard.object(forKey: "fastEnabled") as? Bool ?? true {
     didSet {
@@ -79,12 +88,14 @@ final class Session {
 
   @ObservationIgnored var showOverlay: () -> Void = {}
   @ObservationIgnored var hideOverlay: () -> Void = {}
+  @ObservationIgnored var dismissWindow: () -> Void = {}
+  @ObservationIgnored var minimizeWindow: () -> Void = {}
   @ObservationIgnored var showWindow: () -> Void = {}
   @ObservationIgnored private var listeningError: Error?
   @ObservationIgnored private var lastCaption = Date.distantPast
   @ObservationIgnored private var lastSound = Date.distantPast
   @ObservationIgnored private var stopRequested = false
-  @ObservationIgnored private var hiddenCount = 0
+  @ObservationIgnored private var hiddenThrough = -1
   @ObservationIgnored private var worker: Task<Void, Never>?
 
   var status: String {
@@ -98,14 +109,20 @@ final class Session {
 
   func refresh() async {
     guard !active else { return }
+    guard
+      NSApp.windows.contains(where: {
+        $0.isVisible && !$0.isMiniaturized && $0.title == "LiveCaption"
+      })
+    else {
+      service = nil
+      return
+    }
     do {
       let hex = try Hex()
       try await hex.check()
       guard !active else { return }
       connected = true
-      if !NSApp.windows.contains(where: { $0.isVisible && $0.title == "LiveCaption" }) {
-        service = nil
-      } else if fastEnabled, service == nil, let executable = hexExecutable,
+      if fastEnabled, service == nil, let executable = hexExecutable,
         (try? await hex.hasPreviewModel()) == true, !active, fastEnabled, service == nil
       {
         service = PreviewService(executable: executable)
@@ -125,12 +142,21 @@ final class Session {
 
   func start(demo: Bool = false) {
     guard !active else { return }
+    if hasTranscript && savedName == nil {
+      let alert = NSAlert()
+      alert.messageText = "Discard the previous transcript?"
+      alert.informativeText = "Starting a new session clears the unsaved text."
+      alert.addButton(withTitle: "Keep transcript")
+      alert.addButton(withTitle: "Discard and start")
+      guard alert.runModal() == .alertSecondButtonReturn else { return }
+    }
     self.demo = demo
     message = nil
     listeningError = nil
     stopRequested = false
     phase = .preparing
-    worker = Task { await run() }
+    let retain = saveTranscript
+    worker = Task { await run(retain: retain) }
   }
 
   func stop() {
@@ -143,14 +169,21 @@ final class Session {
     }
   }
 
-  private func run() async {
+  private func run(retain: Bool) async {
+    var started = false
     defer {
       fastDraft = ""
+      caption = ""
+      saveTranscript = false
+      if started { transcript.endSession() }
       phase = .idle
       worker = nil
       hideOverlay()
       meter = Array(repeating: 0, count: meter.count)
       showWindow()
+      if started, retain, !demo, hasTranscript, message == nil, playbackMS == nil {
+        save(.txt)
+      }
     }
     do {
       let hex = try Hex()
@@ -173,8 +206,20 @@ final class Session {
           await hex.cancel(stream)
           return
         }
+        transcript = Transcript(keepingHistory: retain)
+        savedName = nil
+        started = true
         try await capture(hex, stream, sample)
         phase = .finishing
+        if !retain {
+          // No full text request for a live-only session.
+          fastDraft = ""
+          caption = ""
+          transcript.endSession()
+          hideOverlay()
+          await hex.cancel(stream)
+          return
+        }
         hint = "Finishing captions…"
         let segments = try await hex.finish(stream)
         transcript.finalize(segments)
@@ -242,13 +287,12 @@ final class Session {
       stream.model.replacingOccurrences(of: "_", with: " ").capitalized
       + " · " + stream.language.uppercased() + (stream.partials ? "" : " · Segments only")
     engine += preview == nil ? " · Standard" : " · Fast"
-    transcript = Transcript()
     firstCaptionMS = nil
     firstSoundMS = nil
     firstNativeMS = nil
     fastDraft = ""
     lastPreview = .distantPast
-    hiddenCount = 0
+    hiddenThrough = -1
     caption = ""
     hint = demo ? "Transcribing sample…" : "Listening for system audio…"
     elapsed = 0
@@ -297,7 +341,7 @@ final class Session {
       }
       if !caption.isEmpty && Date.now.timeIntervalSince(lastCaption) > 5 {
         caption = ""
-        hiddenCount = transcript.segments.count
+        hiddenThrough = transcript.segments.last?.id ?? -1
       }
       if !demo {
         let nextHint =
@@ -321,13 +365,14 @@ final class Session {
         break
       }
     }
+    if !transcript.keepingHistory { return }
     if let audio { outgoing.append(contentsOf: try audio.finish()) }
     if !outgoing.isEmpty { try await hex.push(stream, outgoing) }
     if let listeningError { throw listeningError }
   }
 
   private func receive(_ event: StreamEvent) {
-    guard !Task.isCancelled else { return }
+    guard !Task.isCancelled, phase == .live else { return }
     transcript.apply(event)
     if firstNativeMS == nil && transcript.latest.contains(where: { $0.isLetter || $0.isNumber }) {
       firstNativeMS = measuredMS
@@ -342,7 +387,7 @@ final class Session {
   }
 
   private func render() {
-    let previous = transcript.segments.dropFirst(hiddenCount).suffix(2).map(\.text)
+    let previous = transcript.segments.suffix(2).filter { $0.id > hiddenThrough }.map(\.text)
     let line = (previous + [displayDraft]).filter { !$0.isEmpty }.joined(separator: " ")
     if !line.isEmpty && line != caption {
       caption = line
@@ -365,12 +410,15 @@ final class Session {
   }
 
   func save(_ format: Transcript.Format) {
+    guard hasTranscript else { return }
     let panel = NSSavePanel()
-    panel.nameFieldStringValue = "LiveCaption.\(format.rawValue)"
+    let timestamp = Date.now.ISO8601Format().replacingOccurrences(of: ":", with: "-")
+    panel.nameFieldStringValue = "LiveCaption-\(timestamp).\(format.rawValue)"
     panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {
       try transcript.export(format).write(to: url, atomically: true, encoding: .utf8)
+      savedName = url.lastPathComponent
     } catch {
       message = error.localizedDescription
     }
