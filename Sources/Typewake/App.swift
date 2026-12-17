@@ -16,6 +16,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
   static func main() {
     let application = NSApplication.shared
+    // Also cover launches from another copy of the signed bundle.
+    if let id = Bundle.main.bundleIdentifier,
+      let running = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+        .first(where: { $0 != .current && !$0.isTerminated }),
+      let url = running.bundleURL
+    {
+      NSWorkspace.shared.open(url)
+      return
+    }
     let delegate = App()
     application.delegate = delegate
     application.setActivationPolicy(.regular)
@@ -41,7 +50,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       contentRect: NSRect(origin: .zero, size: view.fittingSize),
       styleMask: [.borderless, .miniaturizable],
       backing: .buffered, defer: false)
-    window.title = "LiveCaption"
+    window.title = "Typewake"
     window.appearance = NSAppearance(named: .aqua)
     window.backgroundColor = NSColor(white: 0.925, alpha: 1)
     window.hasShadow = true
@@ -59,19 +68,19 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       self?.panel?.orderOut(nil)
       self?.panel = nil
       self?.item.button?.image = NSImage(
-        systemSymbolName: "captions.bubble", accessibilityDescription: "LiveCaption")
+        systemSymbolName: "captions.bubble", accessibilityDescription: "Typewake")
     }
     session.showAbout = { [weak self] in self?.about() }
     session.showWindow = { [weak self] in self?.show() }
 
     item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     item.button?.image = NSImage(
-      systemSymbolName: "captions.bubble", accessibilityDescription: "LiveCaption")
+      systemSymbolName: "captions.bubble", accessibilityDescription: "Typewake")
     item.menu = NSMenu()
     item.menu?.delegate = self
     let main = NSMenu()
     let appMenu = NSMenu()
-    appMenu.addItem(withTitle: "About LiveCaption", action: #selector(about), keyEquivalent: "")
+    appMenu.addItem(withTitle: "About Typewake", action: #selector(about), keyEquivalent: "")
       .target = self
     appMenu.addItem(.separator())
     appMenu.addItem(withTitle: "Close Window", action: #selector(closeWindow), keyEquivalent: "w")
@@ -79,7 +88,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     appMenu.addItem(withTitle: "Minimize", action: #selector(minimize), keyEquivalent: "m").target =
       self
     appMenu.addItem(
-      withTitle: "Quit LiveCaption", action: #selector(NSApplication.terminate(_:)),
+      withTitle: "Quit Typewake", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
     let first = NSMenuItem()
     first.submenu = appMenu
@@ -167,6 +176,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "welcome")
           session.saveTranscript = true
+          try? await Task.sleep(for: .milliseconds(200))
+          snapshot(window, "opt-in")
           session.start(demo: true)
           try? await Task.sleep(for: .seconds(7))
           if let panel { snapshot(panel, "overlay") }
@@ -248,7 +259,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       withTitle: session.active ? "Stop Captions" : "Start Captions",
       action: #selector(toggle), keyEquivalent: "")
     toggle.target = self
-    menu.addItem(withTitle: "Show LiveCaption", action: #selector(show), keyEquivalent: "").target =
+    menu.addItem(withTitle: "Show Typewake", action: #selector(show), keyEquivalent: "").target =
       self
     if let panel {
       let pass = menu.addItem(
@@ -258,13 +269,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
     menu.addItem(.separator())
     menu.addItem(
-      withTitle: "Quit LiveCaption", action: #selector(NSApplication.terminate(_:)),
+      withTitle: "Quit Typewake", action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q")
   }
 
   @objc private func about() {
     NSApp.orderFrontStandardAboutPanel(options: [
-      .credits: NSAttributedString(string: "MIT License  ·  github.com/Mukhil-G/LiveCaption")
+      .credits: NSAttributedString(string: "MIT License  ·  github.com/Mukhil-G/Typewake")
     ])
   }
 
@@ -278,16 +289,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   }
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    guard
-      (session.active && session.saveTranscript)
-        || (session.hasTranscript && session.savedName == nil)
-    else { return .terminateNow }
-    let alert = NSAlert()
-    alert.messageText = "Quit without saving your transcript?"
-    alert.informativeText = "Any unsaved text will be lost."
-    alert.addButton(withTitle: "Keep LiveCaption open")
-    alert.addButton(withTitle: "Quit without saving")
-    return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
+    if (session.active && session.saveTranscript)
+      || (session.hasTranscript && session.savedName == nil)
+    {
+      let alert = NSAlert()
+      alert.messageText = "Quit without saving your transcript?"
+      alert.informativeText = "Any unsaved text will be lost."
+      alert.addButton(withTitle: "Keep Typewake open")
+      alert.addButton(withTitle: "Quit without saving")
+      guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+    }
+    guard session.active else { return .terminateNow }
+    Task {
+      await session.shutdown()
+      sender.reply(toApplicationShouldTerminate: true)
+    }
+    return .terminateLater
   }
 
   @objc private func show() {

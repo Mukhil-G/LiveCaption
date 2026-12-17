@@ -44,9 +44,9 @@ struct Dashboard: View {
       } label: {
         HStack(spacing: 8) {
           Image(systemName: "captions.bubble.fill").font(.system(size: 16))
-          Text("LiveCaption").font(.mono(15, .semibold))
+          Text("Typewake").font(.mono(15, .semibold))
         }
-      }.help("About LiveCaption")
+      }.help("About Typewake")
       Spacer()
       HStack(spacing: 6) {
         Circle().fill(session.connected ? Color.ink : Color.gray).frame(width: 6, height: 6)
@@ -61,7 +61,7 @@ struct Dashboard: View {
         session.dismissWindow()
       } label: {
         Image(systemName: "xmark").frame(width: 26, height: 26).contentShape(Rectangle())
-      }.accessibilityLabel("Close window").help("Keep LiveCaption in the menu bar")
+      }.accessibilityLabel("Close window").help("Keep Typewake in the menu bar")
     }.font(.system(size: 12)).buttonStyle(Press()).padding(.leading, 5).frame(width: width)
       .background(Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()))
   }
@@ -190,7 +190,7 @@ struct Dashboard: View {
         Button("Clear") { confirmClear = true }.confirmationDialog(
           "Clear this transcript?", isPresented: $confirmClear
         ) {
-          Button("Clear from LiveCaption", role: .destructive) { session.clearTranscript() }
+          Button("Clear from Typewake", role: .destructive) { session.clearTranscript() }
         } message: {
           Text("Files you saved will stay on disk.")
         }

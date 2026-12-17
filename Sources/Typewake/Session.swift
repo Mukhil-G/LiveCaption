@@ -112,7 +112,7 @@ final class Session {
     guard !active else { return }
     guard
       NSApp.windows.contains(where: {
-        $0.isVisible && !$0.isMiniaturized && $0.title == "LiveCaption"
+        $0.isVisible && !$0.isMiniaturized && $0.title == "Typewake"
       })
     else {
       service = nil
@@ -170,6 +170,16 @@ final class Session {
     }
   }
 
+  @ObservationIgnored private var quitting = false
+
+  // Wait for Hex to acknowledge cancellation before releasing the app.
+  func shutdown() async {
+    quitting = true
+    stopRequested = true
+    if phase != .preparing { worker?.cancel() }
+    await worker?.value
+  }
+
   private func run(retain: Bool) async {
     var started = false
     defer {
@@ -180,8 +190,8 @@ final class Session {
       phase = .idle
       worker = nil
       hideOverlay()
-      showWindow()
-      if started, retain, !demo, hasTranscript, message == nil, playbackMS == nil {
+      if !quitting { showWindow() }
+      if !quitting, started, retain, !demo, hasTranscript, message == nil, playbackMS == nil {
         save(.txt)
       }
     }
@@ -203,7 +213,7 @@ final class Session {
       let stream = try await hex.begin()
       do {
         guard !stopRequested else {
-          await hex.cancel(stream)
+          await Task { await hex.cancel(stream) }.value
           return
         }
         transcript = Transcript(keepingHistory: retain)
@@ -211,13 +221,13 @@ final class Session {
         started = true
         try await capture(hex, stream, sample)
         phase = .finishing
-        if !retain {
+        if !retain || quitting {
           // No full text request for a live-only session.
           fastDraft = ""
           caption = ""
           transcript.endSession()
           hideOverlay()
-          await hex.cancel(stream)
+          await Task { await hex.cancel(stream) }.value
           return
         }
         hint = "Finishing captions…"
@@ -394,7 +404,7 @@ final class Session {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/say")
     process.arguments = [
       "-o", file.path, "-r", "160",
-      "Welcome to Live Caption. This is a sample of how captions appear while you watch a video. You can drag the captions anywhere on your screen.",
+      "Welcome to Typewake. This is a sample of how captions appear while you watch a video. You can drag the captions anywhere on your screen.",
     ]
     try process.run()
     process.waitUntilExit()
@@ -405,7 +415,7 @@ final class Session {
     guard hasTranscript else { return }
     let panel = NSSavePanel()
     let timestamp = Date.now.ISO8601Format().replacingOccurrences(of: ":", with: "-")
-    panel.nameFieldStringValue = "LiveCaption-\(timestamp).\(format.rawValue)"
+    panel.nameFieldStringValue = "Typewake-\(timestamp).\(format.rawValue)"
     panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {

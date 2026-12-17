@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-  name: "LiveCaption",
+  name: "Typewake",
   platforms: [.macOS(.v15)],
   targets: [
     .target(name: "AudioRing"),
     .target(name: "CaptionCore", dependencies: ["AudioRing"]),
-    .executableTarget(name: "LiveCaption", dependencies: ["CaptionCore"]),
+    .executableTarget(name: "Typewake", dependencies: ["CaptionCore"]),
     .testTarget(name: "CaptionCoreTests", dependencies: ["CaptionCore", "AudioRing"]),
   ]
 )
