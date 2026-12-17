@@ -82,6 +82,70 @@ public struct Hex: Sendable {
     endpoint = value
   }
 
+  init(handshake: Data, pid: Int32) throws {
+    struct Ready: Decodable {
+      let type: String
+      let url: String
+      let token: String
+      let pid: Int32
+    }
+    let ready = try JSONDecoder().decode(Ready.self, from: handshake)
+    guard ready.type == "ready", ready.pid == pid,
+      let number = URLComponents(string: ready.url)?.port,
+      let port = UInt16(exactly: number), port > 0,
+      ready.url == "http://127.0.0.1:\(port)", ready.token.count >= 32,
+      !ready.token.contains(where: { $0.isWhitespace })
+    else { throw CaptionError("Invalid Hex helper endpoint.") }
+    endpoint = Endpoint(port: port, token: ready.token)
+  }
+
+  func preparePreview() async throws {
+    // Check the helper's own verified files before asking it to load weights.
+    guard try await hasPreviewModel() else { throw CaptionError("Preview model unavailable.") }
+    let data = try await send(
+      request("models/parakeet_unified_en/prepare?language=en", timeout: 15))
+    struct Progress: Decodable { let type: String }
+    for line in String(decoding: data, as: UTF8.self).split(separator: "\n")
+    where line.hasPrefix("data:") {
+      let message = try JSONDecoder().decode(Progress.self, from: Data(line.dropFirst(5).utf8))
+      if message.type == "ok" { return }
+    }
+    throw CaptionError("Hex could not prepare previews.")
+  }
+
+  func preview(_ samples: [Float]) async throws -> String {
+    struct Result: Decodable { let transcript: String }
+    var req = request(
+      "transcriptions?model=parakeet_unified_en&language=en",
+      body: Self.wave(samples), timeout: 2)
+    req.setValue("audio/wav", forHTTPHeaderField: "Content-Type")
+    let data = try await send(req)
+    return try JSONDecoder().decode(Result.self, from: data).transcript
+  }
+
+  // IEEE float, 16 kHz mono. No quantization or temporary audio files.
+  static func wave(_ samples: [Float]) -> Data {
+    let length = UInt32(samples.count * 4)
+    var data = Data()
+    func put<T: FixedWidthInteger>(_ n: T) {
+      withUnsafeBytes(of: n.littleEndian) { data.append(contentsOf: $0) }
+    }
+    data.append(contentsOf: "RIFF".utf8)
+    put(length + 36)
+    data.append(contentsOf: "WAVEfmt ".utf8)
+    put(UInt32(16))
+    put(UInt16(3))
+    put(UInt16(1))
+    put(UInt32(16000))
+    put(UInt32(64000))
+    put(UInt16(4))
+    put(UInt16(32))
+    data.append(contentsOf: "data".utf8)
+    put(length)
+    samples.withUnsafeBytes { data.append(contentsOf: $0) }
+    return data
+  }
+
   private func request(
     _ path: String, _ stream: StreamInfo? = nil, method: String = "POST",
     body: Data? = nil, timeout: Double = 5
@@ -120,6 +184,17 @@ public struct Hex: Sendable {
     guard try JSONDecoder().decode(Capabilities.self, from: data).streams == true else {
       throw CaptionError("Update Hex and enable its dictation listener to use live streams.")
     }
+  }
+
+  public func hasPreviewModel() async throws -> Bool {
+    struct Model: Decodable {
+      let id: String
+      let installed: Bool
+      let verified: Bool?
+    }
+    let data = try await send(request("models", method: "GET", timeout: 2))
+    return try JSONDecoder().decode([Model].self, from: data)
+      .contains { $0.id == "parakeet_unified_en" && $0.installed && $0.verified == true }
   }
 
   public func begin() async throws -> StreamInfo {

@@ -75,6 +75,18 @@ struct Dashboard: View {
         setting(
           "Background", "circle.lefthalf.filled", "\(Int((session.opacity*100).rounded()))%",
           $session.opacity, 0.2...1, 0.02)
+        Divider()
+        HStack(spacing: 10) {
+          Image(systemName: "bolt.fill").frame(width: 22).foregroundStyle(Color.sea)
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Fast previews").fontWeight(.medium)
+            Text("Parakeet Unified English · Uses more memory and energy")
+              .font(.caption).foregroundStyle(Color.muted)
+          }
+          Spacer()
+          Toggle("Fast previews", isOn: $session.fastEnabled)
+            .labelsHidden().toggleStyle(.switch).disabled(session.active)
+        }
       }
       .padding(.horizontal, 16).padding(.vertical, 14)
       .background(.white.opacity(0.05), in: .rect(cornerRadius: 12))
@@ -190,15 +202,15 @@ struct Dashboard: View {
                 Text(segment.text).textSelection(.enabled)
               }
             }
-            Text(session.transcript.draft).foregroundStyle(Color.sea)
-            if session.transcript.segments.isEmpty && session.transcript.draft.isEmpty {
+            Text(session.displayDraft).foregroundStyle(Color.sea)
+            if session.transcript.segments.isEmpty && session.displayDraft.isEmpty {
               Text(session.active ? session.hint : "No speech detected.").foregroundStyle(
                 Color.muted)
             }
             Color.clear.frame(height: 1).id("end")
           }.font(.system(size: 15)).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .onChange(of: session.transcript.latest) { _, _ in reader.scrollTo("end", anchor: .bottom) }
+        .onChange(of: session.displayDraft) { _, _ in reader.scrollTo("end", anchor: .bottom) }
       }
     }.padding(16).frame(height: 186)
       .background(.white.opacity(0.05), in: .rect(cornerRadius: 12))

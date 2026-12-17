@@ -14,6 +14,30 @@ HEX_TEST_FILE="$PWD/.build/test.aiff" swift test
 
 This sends the fixture at playback speed, prints recognition events, and checks the final text. Use synthetic audio only. The test prints the fixture transcript.
 
+### Preview latency and transcript parity
+
+With Hex in /Applications and Parakeet Unified English selected, run the following. The optional argument is a short, non-sensitive audio fixture with speech at the start. The benchmark prints transcripts to the terminal.
+
+```sh
+./scripts/benchmark.sh
+# Optional sixth sample used in development
+curl -fL https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac -o .build/jfk.flac
+./scripts/benchmark.sh .build/jfk.flac
+```
+
+The script uses five macOS voices, including a continuous passage with a pause, and optionally [Whisper’s recorded speech fixture](https://github.com/openai/whisper/blob/main/tests/jfk.flac). It replays the same samples at real-time speed with 60 ms packets, first through the standard stream, then with previews enabled. The model load is measured separately. The test requires a preview within one second, a first word matching the baseline final text, and an identical final transcript for each clip. It does not grade every interim word against human labels.
+
+One run with Hex 3.8.1 and Parakeet Unified English on an Apple M5 Pro measured the following times from the start of each fixture. Helper preparation took 459 ms once before the run. Standard and preview measurements are from separate passes over the same audio.
+
+| Clip | Standard first text | Fast first text | Final text identical |
+| --- | ---: | ---: | :---: |
+| Welcome to live captions | 2,220 ms | 470 ms | Yes |
+| Karen | 2,220 ms | 462 ms | Yes |
+| Aman | 2,222 ms | 865 ms | Yes |
+| Moira | 2,226 ms | 464 ms | Yes |
+| Samantha, continuous speech and restart | 2,225 ms | 465 ms | Yes |
+| Recorded speech | 3,186 ms | 709 ms | Yes |
+
 ### App and overlay
 
 ```sh
@@ -32,6 +56,8 @@ cat .build/audio-check.log
 ```
 
 Quit existing LiveCaption instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback.
+
+The app checks also report millisecond offsets from capture start. `sound` is the first batch with a peak above 0.001, `overlay` is the first SwiftUI caption appearance, and `native` is the first text event from the standard stream. A missing measurement is shown as −1. The live check generates the sentence before starting capture, launches afplay as a separate process, and measures the first appearance of “Welcome” from that launch. This includes player startup and output buffering. A local run measured 705 ms to “Welcome”, with first overlay text at 747 ms and the first native text at 2,246 ms from capture start. An earlier cold run using live speech synthesis took 2,022 ms from capture start, including synthesis startup. The measured result depends on source and model readiness.
 
 ### Manual checks before publishing
 

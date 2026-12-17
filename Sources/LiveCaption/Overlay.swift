@@ -46,7 +46,10 @@ struct Overlay: View {
               Text(session.hint)
             }.font(.system(size: 16, weight: .medium))
           } else {
-            Text(lines).font(.system(size: size, weight: .semibold))
+            Text(lines).onChange(of: lines, initial: true) { _, _ in session.displayedCaption() }
+              .font(
+                .system(size: size, weight: .semibold)
+              )
               .multilineTextAlignment(.center).lineSpacing(3)
               .fixedSize(horizontal: false, vertical: true)
           }

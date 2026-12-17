@@ -14,6 +14,51 @@ final class Session {
   var engine = ""
   var transcript = Transcript()
   var caption = ""
+  var fastEnabled = UserDefaults.standard.object(forKey: "fastEnabled") as? Bool ?? true {
+    didSet {
+      UserDefaults.standard.set(fastEnabled, forKey: "fastEnabled")
+      if !fastEnabled { service = nil } else { Task { await refresh() } }
+    }
+  }
+  private var fastDraft = ""
+  var displayDraft: String { fastDraft.isEmpty ? transcript.draft : fastDraft }
+  @ObservationIgnored private var service: PreviewService?
+  @ObservationIgnored private var preview: LivePreview?
+  @ObservationIgnored private var lastPreview = Date.distantPast
+  @ObservationIgnored private var startTime = ContinuousClock.now
+  @ObservationIgnored private(set) var firstCaptionMS: Int?
+  @ObservationIgnored private(set) var firstSoundMS: Int?
+  @ObservationIgnored private(set) var firstNativeMS: Int?
+
+  private var measuredMS: Int {
+    let parts = startTime.duration(to: .now).components
+    return Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
+  }
+
+  @ObservationIgnored private var playbackMS: Int?
+  @ObservationIgnored private var welcomeMS: Int?
+
+  func markPlayback() { playbackMS = measuredMS }
+
+  func displayedCaption() {
+    if let playbackMS, welcomeMS == nil, caption.localizedCaseInsensitiveContains("welcome") {
+      welcomeMS = measuredMS - playbackMS
+    }
+    if firstCaptionMS == nil, caption.contains(where: { $0.isLetter || $0.isNumber }) {
+      firstCaptionMS = measuredMS
+    }
+  }
+
+  func printTiming() {
+    if let playbackMS {
+      print(
+        "Playback launched at", playbackMS, "ms. First expected word after launch (ms):",
+        welcomeMS ?? -1)
+    }
+    print(
+      "From capture start (ms): sound", firstSoundMS ?? -1, "overlay", firstCaptionMS ?? -1,
+      "native", firstNativeMS ?? -1, engine)
+  }
   var hint = ""
   var meter = Array(repeating: 0.0, count: 22)
   var elapsed = 0
@@ -46,11 +91,28 @@ final class Session {
   func refresh() async {
     guard !active else { return }
     do {
-      try await Hex().check()
-      if !active { connected = true }
+      let hex = try Hex()
+      try await hex.check()
+      guard !active else { return }
+      connected = true
+      if !NSApp.windows.contains(where: { $0.isVisible && $0.title == "LiveCaption" }) {
+        service = nil
+      } else if fastEnabled, service == nil, let executable = hexExecutable,
+        (try? await hex.hasPreviewModel()) == true, !active, fastEnabled, service == nil
+      {
+        service = PreviewService(executable: executable)
+      }
     } catch {
-      if !active { connected = false }
+      if !active {
+        connected = false
+        service = nil
+      }
     }
+  }
+
+  private var hexExecutable: URL? {
+    NSRunningApplication.runningApplications(withBundleIdentifier: "anomaly.hex")
+      .first?.executableURL
   }
 
   func start(demo: Bool = false) {
@@ -75,6 +137,7 @@ final class Session {
 
   private func run() async {
     defer {
+      fastDraft = ""
       phase = .idle
       worker = nil
       hideOverlay()
@@ -134,29 +197,63 @@ final class Session {
       }
     }
     defer { listener.cancel() }
+    if fastEnabled, LivePreview.supports(stream), let executable = hexExecutable {
+      let warm = service ?? PreviewService(executable: executable)
+      service = warm
+      preview = LivePreview(
+        service: warm,
+        receive: { [weak self] draft in
+          guard let self, self.phase == .live else { return }
+          self.lastPreview = .now
+          self.fastDraft = draft
+          self.render()
+        },
+        failed: { [weak self] in
+          self?.service = nil
+          self?.preview = nil
+          self?.fastDraft = ""
+          self?.engine = self?.engine.replacingOccurrences(of: " · Fast", with: " · Standard") ?? ""
+        })
+    }
+    defer {
+      preview?.stop()
+      preview = nil
+    }
     let audio = try (sample == nil ? SystemAudio() : nil)
     try Task.checkCancellation()
     engine =
       stream.model.replacingOccurrences(of: "_", with: " ").capitalized
       + " · " + stream.language.uppercased() + (stream.partials ? "" : " · Segments only")
+    engine += preview == nil ? " · Standard" : " · Fast"
     transcript = Transcript()
+    firstCaptionMS = nil
+    firstSoundMS = nil
+    firstNativeMS = nil
+    fastDraft = ""
+    lastPreview = .distantPast
     hiddenCount = 0
     caption = ""
     hint = demo ? "Transcribing sample…" : "Listening for system audio…"
     elapsed = 0
     lastSound = .now
     lastCaption = .distantPast
+    startTime = .now
     phase = .live
     showOverlay()
     var cursor = 0
     let start = ContinuousClock.now
+    var deadline = start
     while !stopRequested {
       try Task.checkCancellation()
       if let listeningError { throw listeningError }
-      try await Task.sleep(for: .milliseconds(120))
+      deadline += .milliseconds(60)
+      try await Task.sleep(until: deadline, clock: .continuous)
+      if sample == nil && deadline < ContinuousClock.now - .milliseconds(60) {
+        deadline = .now
+      }
       let samples: [Float]
       if let sample {
-        let end = min(cursor + 1920, sample.count)
+        let end = min(cursor + 960, sample.count)
         samples = Array(sample[cursor..<end])
       } else {
         samples = try audio?.read() ?? []
@@ -166,7 +263,10 @@ final class Session {
       let peak = Double(samples.reduce(Float.zero) { max($0, abs($1)) })
       meter.removeFirst()
       meter.append(min(1, sqrt(peak) * 1.7))
-      if peak > 0.001 { lastSound = .now }
+      if peak > 0.001 {
+        lastSound = .now
+        if firstSoundMS == nil { firstSoundMS = measuredMS }
+      }
       if !caption.isEmpty && Date.now.timeIntervalSince(lastCaption) > 5 {
         caption = ""
         hiddenCount = transcript.segments.count
@@ -178,7 +278,10 @@ final class Session {
           : (stream.partials ? "Listening…" : "Waiting for a pause in speech…")
         if hint != nextHint { hint = nextHint }
       }
-      if !samples.isEmpty { try await hex.push(stream, samples) }
+      if !samples.isEmpty {
+        preview?.append(samples)
+        try await hex.push(stream, samples)
+      }
       if let sample, cursor >= sample.count { break }
     }
     if let audio { try await hex.push(stream, audio.finish()) }
@@ -188,8 +291,21 @@ final class Session {
   private func receive(_ event: StreamEvent) {
     guard !Task.isCancelled else { return }
     transcript.apply(event)
+    if firstNativeMS == nil && transcript.latest.contains(where: { $0.isLetter || $0.isNumber }) {
+      firstNativeMS = measuredMS
+    }
+    if event.type == "segment", let end = transcript.segments.last?.endMs {
+      preview?.commit(through: end)
+      fastDraft = ""
+    } else if Date.now.timeIntervalSince(lastPreview) > 1.3 {
+      fastDraft = ""
+    }
+    render()
+  }
+
+  private func render() {
     let previous = transcript.segments.dropFirst(hiddenCount).suffix(2).map(\.text)
-    let line = (previous + [transcript.draft]).filter { !$0.isEmpty }.joined(separator: " ")
+    let line = (previous + [displayDraft]).filter { !$0.isEmpty }.joined(separator: " ")
     if !line.isEmpty && line != caption {
       caption = line
       lastCaption = .now

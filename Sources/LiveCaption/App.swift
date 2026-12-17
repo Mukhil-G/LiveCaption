@@ -87,6 +87,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
           for _ in 1...25 where session.active { try? await Task.sleep(for: .seconds(1)) }
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "transcript")
+          session.printTiming()
           print(session.transcript.text, session.message ?? "")
           exit(session.transcript.text.isEmpty ? 1 : 0)
         }
@@ -107,16 +108,33 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
   // Explicit, bounded opt-in smoke test. Never print captured speech.
   private func checkSystemAudio() async {
+    // Render speech before capture so synthesis latency is not counted as
+    // recognition latency. Playback is a separate process, like a media player.
+    let fixture = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).aiff")
+    let synthesis = Process()
+    synthesis.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+    synthesis.arguments = [
+      "-o", fixture.path,
+      "Welcome to live captions. Today we are testing speech recognition on your Mac.",
+    ]
+    do {
+      try synthesis.run()
+      while synthesis.isRunning { try await Task.sleep(for: .milliseconds(25)) }
+      guard synthesis.terminationStatus == 0 else { throw CaptionError("Speech synthesis failed") }
+    } catch {
+      try? FileManager.default.removeItem(at: fixture)
+      print("Could not generate the test phrase.")
+      exit(1)
+    }
     session.start()
     for _ in 0..<200 where session.phase == .preparing {
       try? await Task.sleep(for: .milliseconds(100))
     }
     if session.phase == .live {
       let process = Process()
-      process.executableURL = URL(fileURLWithPath: "/usr/bin/say")
-      process.arguments = [
-        "[[volm 0.35]] Welcome to live captions. Today we are testing speech recognition on your Mac."
-      ]
+      process.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+      process.arguments = ["-v", "0.2", fixture.path]
+      session.markPlayback()
       try? process.run()
       for _ in 0..<90 where session.phase == .live {
         try? await Task.sleep(for: .milliseconds(100))
@@ -126,6 +144,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     for _ in 0..<150 where session.active {
       try? await Task.sleep(for: .milliseconds(100))
     }
+    try? FileManager.default.removeItem(at: fixture)
+    session.printTiming()
     let text = session.transcript.text
     let passed =
       text.localizedCaseInsensitiveContains("captions")

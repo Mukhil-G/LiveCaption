@@ -30,9 +30,15 @@ You need an Apple silicon Mac running macOS 15 or later, [Hex for Mac](https://a
 
 Subtitle time starts with the captured audio. Pausing or seeking a video won’t move the caption clock. Hex provides segment timestamps. When a segment needs several two-line cues, LiveCaption estimates their boundaries from text length. Check timing and transcription before publishing.
 
-## What to expect
+## Fast previews
 
-Live speech recognition takes time and can make mistakes. On one Mac with Parakeet Unified English, the first readable words appeared about 2.4 seconds into a clean synthetic sample. That is an example, not a latency guarantee. Music, crosstalk, accents, hardware, and model choice affect results.
+For English audio, choose **Parakeet Unified English** in Hex and leave **Fast previews** on in LiveCaption. The app starts a second local Hex helper while the dashboard is open, loads the installed model, then checks short overlapping clips as you listen. Words appear after two consecutive decodes agree. The first words can still change as the model gets more context.
+
+The original Hex stream receives all the audio. It supplies final captions, timestamps, and exports. If the helper is unavailable, or you select another model or language, captions use the standard stream. Turn off Fast previews between sessions to save memory and energy. The toggle stops the helper without changing Hex’s settings.
+
+In a [paired benchmark](docs/RELEASE.md#preview-latency-and-transcript-parity) on an M5 Pro, all six clips produced first words in under a second with the model warm. Their final transcripts matched the standard stream. These timings measure the first readable preview. They don’t guarantee that every word will appear within a second. Cold model loading, background noise, accents, and hardware all affect performance.
+
+## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
