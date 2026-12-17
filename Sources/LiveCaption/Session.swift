@@ -40,7 +40,15 @@ final class Session {
 
   func markPlayback() { playbackMS = measuredMS }
 
-  func displayedCaption() {
+  #if DEBUG
+    var replay: URL?
+  #endif
+  func displayedCaption(_ lines: String) {
+    #if DEBUG
+      if demo && replay != nil {
+        print("FRAME", measuredMS, lines.replacingOccurrences(of: "\n", with: " "))
+      }
+    #endif
     if let playbackMS, welcomeMS == nil, caption.localizedCaseInsensitiveContains("welcome") {
       welcomeMS = measuredMS - playbackMS
     }
@@ -148,7 +156,16 @@ final class Session {
       let hex = try Hex()
       try await hex.check()
       connected = true
-      let sample = demo ? try await Self.sampleAudio() : nil
+      let sample: [Float]?
+      #if DEBUG
+        if let replay, demo {
+          sample = try Resampler.readMonoFile(replay)
+        } else {
+          sample = demo ? try await Self.sampleAudio() : nil
+        }
+      #else
+        sample = demo ? try await Self.sampleAudio() : nil
+      #endif
       guard !stopRequested else { return }
       let stream = try await hex.begin()
       do {
@@ -241,19 +258,25 @@ final class Session {
     phase = .live
     showOverlay()
     var cursor = 0
-    let start = ContinuousClock.now
+    var outgoing = [Float]()
+    let start = startTime
+    // Collect short frames for the preview while preserving the 60 ms
+    // delivery cadence of the full stream.
+    let tick = preview == nil ? 60 : 20
+    var lastMeter = 0
+    var meterPeak = 0.0
     var deadline = start
     while !stopRequested {
       try Task.checkCancellation()
       if let listeningError { throw listeningError }
-      deadline += .milliseconds(60)
+      deadline += .milliseconds(tick)
       try await Task.sleep(until: deadline, clock: .continuous)
       if sample == nil && deadline < ContinuousClock.now - .milliseconds(60) {
         deadline = .now
       }
       let samples: [Float]
       if let sample {
-        let end = min(cursor + 960, sample.count)
+        let end = min(cursor + tick * 16, sample.count)
         samples = Array(sample[cursor..<end])
       } else {
         samples = try audio?.read() ?? []
@@ -261,8 +284,13 @@ final class Session {
       cursor += samples.count
       elapsed = Int(start.duration(to: .now).components.seconds)
       let peak = Double(samples.reduce(Float.zero) { max($0, abs($1)) })
-      meter.removeFirst()
-      meter.append(min(1, sqrt(peak) * 1.7))
+      meterPeak = max(meterPeak, peak)
+      if cursor - lastMeter >= 960 {
+        lastMeter = cursor
+        meter.removeFirst()
+        meter.append(min(1, sqrt(meterPeak) * 1.7))
+        meterPeak = 0
+      }
       if peak > 0.001 {
         lastSound = .now
         if firstSoundMS == nil { firstSoundMS = measuredMS }
@@ -280,11 +308,21 @@ final class Session {
       }
       if !samples.isEmpty {
         preview?.append(samples)
-        try await hex.push(stream, samples)
+        outgoing.append(contentsOf: samples)
+        if outgoing.count >= 960 {
+          try await hex.push(stream, outgoing)
+          outgoing.removeAll(keepingCapacity: true)
+        }
       }
-      if let sample, cursor >= sample.count { break }
+      if let sample, cursor >= sample.count {
+        #if DEBUG
+          if replay != nil { print("END", measuredMS) }
+        #endif
+        break
+      }
     }
-    if let audio { try await hex.push(stream, audio.finish()) }
+    if let audio { outgoing.append(contentsOf: try audio.finish()) }
+    if !outgoing.isEmpty { try await hex.push(stream, outgoing) }
     if let listeningError { throw listeningError }
   }
 

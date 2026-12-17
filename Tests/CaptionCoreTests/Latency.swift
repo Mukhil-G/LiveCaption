@@ -51,13 +51,17 @@ private func play(_ samples: [Float], service: PreviewService?) async throws -> 
     }
   }
   do {
-    for index in stride(from: 0, to: samples.count, by: 960) {
-      let end = min(index + 960, samples.count)
+    var sent = 0
+    for index in stride(from: 0, to: samples.count, by: 320) {
+      let end = min(index + 320, samples.count)
       try await Task.sleep(
         until: stats.start + .microseconds(end * 1_000_000 / 16000), clock: .continuous)
       let chunk = Array(samples[index..<end])
       preview?.append(chunk)
-      try await hex.push(stream, chunk)
+      if end - sent >= 960 || end == samples.count {
+        try await hex.push(stream, Array(samples[sent..<end]))
+        sent = end
+      }
     }
     let segments = try await hex.finish(stream)
     try await events.value

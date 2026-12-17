@@ -69,23 +69,65 @@ public final class PreviewService {
 // token is often half a word, even when the decoder has supplied punctuation.
 struct Agreement {
   private var previous: [String] = []
-  private var displayed = 0
+  private var displayed: [String] = []
+  private var lastChange = 0
+  private var openingChanged = false
 
-  mutating func accept(_ text: String) -> String {
+  private func key(_ word: String) -> String {
+    word.lowercased().filter { $0.isLetter || $0.isNumber }
+  }
+
+  mutating func accept(_ text: String, at sample: Int) -> String {
     let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
-    defer { previous = words }
-    func key(_ word: String) -> String {
-      word.lowercased().filter { $0.isLetter || $0.isNumber }
+    let keys = words.map(key)
+    defer { previous = keys }
+    if keys != previous { lastChange = sample }
+    // At startup there is no left context. If the first guess changes,
+    // wait for agreement on a second word or a stable isolated word.
+    if sample < 16000, let first = previous.first, let next = keys.first, first != next {
+      openingChanged = true
     }
-    var end = 0
-    while end < min(previous.count, words.count) {
-      let token = key(words[end])
-      guard !token.isEmpty, token == key(previous[end]) else { break }
+    let shown = displayed.map(key)
+    var start = 0
+    var old = 0
+    var prefix = [String]()
+    // A changing name at the start of a clip shouldn't stall new words.
+    // Resume after a unique three-word match in both hypotheses.
+    if shown.count >= 3 && !keys.starts(with: previous.prefix(shown.count)) {
+      let anchor = Array(shown.suffix(3))
+      if let a = Self.anchorEnd(anchor, in: previous), let b = Self.anchorEnd(anchor, in: keys) {
+        old = a
+        start = b
+        prefix = displayed
+      }
+    }
+    var end = start
+    while old < previous.count, end < keys.count, !keys[end].isEmpty, previous[old] == keys[end] {
       end += 1
+      old += 1
     }
-    guard end >= displayed else { return "" }
-    displayed = end
-    return words.prefix(end).joined(separator: " ")
+    // The last token can still be half a word. Hold only that token until
+    // another arrives or its spelling survives 200 ms of additional audio.
+    if end > start, end == words.count, sample - lastChange < 3200 {
+      end -= 1
+    }
+    if openingChanged, displayed.isEmpty, sample < 16000, end == 1, words.count > 1 {
+      return ""
+    }
+    let next = prefix + words[start..<end]
+    guard next.count >= displayed.count, next.map(key) != shown else { return "" }
+    displayed = next
+    return next.joined(separator: " ")
+  }
+
+  private static func anchorEnd(_ anchor: [String], in words: [String]) -> Int? {
+    guard words.count >= anchor.count else { return nil }
+    var match: Int?
+    for i in anchor.count...words.count where words[(i - anchor.count)..<i].elementsEqual(anchor) {
+      if match != nil { return nil }
+      match = i
+    }
+    return match
   }
 }
 
@@ -106,9 +148,21 @@ struct PreviewWindow {
     if chunk.contains(where: { abs($0) > 0.002 }) { lastSound = end }
     if end - lastSound > rate && samples.count > rate / 4 {
       trim(before: end - rate / 4)
-    } else if samples.count > 6 * rate {
-      // Shift infrequently, keeping four seconds of overlapping context.
-      trim(before: end - 4 * rate)
+    } else if samples.count > 5 * rate {
+      // Keep 3–4 s of context. Prefer cutting at a low-energy gap so a
+      // partial word at the start won't disrupt agreement at the live edge.
+      let hop = rate / 50
+      let target = samples.count - 4 * rate
+      var cut = target
+      var quietest = Float.infinity
+      for i in stride(from: target, to: target + rate, by: hop) {
+        let power = samples[i..<(i + hop)].reduce(Float.zero) { $0 + $1 * $1 }
+        if power < quietest {
+          quietest = power
+          cut = i + hop / 2
+        }
+      }
+      trim(before: end - samples.count + cut)
     }
   }
 
@@ -129,7 +183,7 @@ struct PreviewWindow {
 
   mutating func next() -> [Float]? {
     guard lastSound > committed, end - lastSound < 12000, samples.count >= 4800,
-      end - requested >= (samples.count < 16000 ? 1920 : 2880)
+      end - requested >= 1280
     else { return nil }
     requested = end
     return samples
@@ -204,7 +258,7 @@ public final class LivePreview {
             self.agreement = Agreement()
             self.revision = version
           }
-          let draft = self.agreement.accept(text)
+          let draft = self.agreement.accept(text, at: offset)
           if !draft.isEmpty { self.receive(draft) }
         }
         self.job = nil

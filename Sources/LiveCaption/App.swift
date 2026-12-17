@@ -77,7 +77,22 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       Task { await checkSystemAudio() }
     }
     #if DEBUG
-      if CommandLine.arguments.contains("--check-demo") {
+      if let i = CommandLine.arguments.firstIndex(of: "--check-words"),
+        CommandLine.arguments.indices.contains(i + 1)
+      {
+        Task {
+          session.replay = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+          try? await Task.sleep(for: .seconds(1))
+          session.start(demo: true)
+          while session.active { try? await Task.sleep(for: .milliseconds(100)) }
+          if let message = session.message {
+            print(message)
+            exit(1)
+          }
+          print("FINAL", session.transcript.text.replacingOccurrences(of: "\n", with: " "))
+          exit(0)
+        }
+      } else if CommandLine.arguments.contains("--check-demo") {
         Task {
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "welcome")

@@ -25,18 +25,56 @@ curl -fL https://raw.githubusercontent.com/openai/whisper/main/tests/jfk.flac -o
 ./scripts/benchmark.sh .build/jfk.flac
 ```
 
-The script uses five macOS voices, including a continuous passage with a pause, and optionally [Whisper’s recorded speech fixture](https://github.com/openai/whisper/blob/main/tests/jfk.flac). It replays the same samples at real-time speed with 60 ms packets, first through the standard stream, then with previews enabled. The model load is measured separately. The test requires a preview within one second, a first word matching the baseline final text, and an identical final transcript for each clip. It does not grade every interim word against human labels.
+The script uses five macOS voices, including a continuous passage with a pause, and optionally [Whisper’s recorded speech fixture](https://github.com/openai/whisper/blob/main/tests/jfk.flac). It replays the same samples at real-time speed with 60 ms packets for the full stream and 20 ms input frames for previews, first through the standard stream, then with previews enabled. The model load is measured separately. The test requires a preview within one second, a first word matching the baseline final text, and an identical final transcript for each clip. It does not grade every interim word against human labels.
 
-One run with Hex 3.8.1 and Parakeet Unified English on an Apple M5 Pro measured the following times from the start of each fixture. Helper preparation took 459 ms once before the run. Standard and preview measurements are from separate passes over the same audio.
+One run with Hex 3.8.1 and Parakeet Unified English on an Apple M5 Pro measured the following times from the start of each fixture. Helper preparation took 488 ms once before the run. Standard and preview measurements are from separate passes over the same audio.
 
 | Clip | Standard first text | Fast first text | Final text identical |
 | --- | ---: | ---: | :---: |
-| Welcome to live captions | 2,220 ms | 470 ms | Yes |
-| Karen | 2,220 ms | 462 ms | Yes |
-| Aman | 2,222 ms | 865 ms | Yes |
-| Moira | 2,226 ms | 464 ms | Yes |
-| Samantha, continuous speech and restart | 2,225 ms | 465 ms | Yes |
-| Recorded speech | 3,186 ms | 709 ms | Yes |
+| Welcome to live captions | 2,223 ms | 503 ms | Yes |
+| Karen | 2,221 ms | 422 ms | Yes |
+| Aman | 2,225 ms | 835 ms | Yes |
+| Moira | 2,226 ms | 417 ms | Yes |
+| Samantha, continuous speech and restart | 2,225 ms | 418 ms | Yes |
+| Recorded speech | 3,241 ms | 743 ms | Yes |
+
+### Word-by-word overlay latency
+
+The debug app can replay timed speech through the real caption window. Keep Fast previews on, leave the overlay visible, and use a quiet Mac with no competing Hex stream. The fixture plays silently in real time. The debug log includes the words on the overlay and the final transcript. Use only public test audio.
+
+```sh
+python3 -B scripts/test_word_latency.py
+swift build
+app="$(swift build --show-bin-path)/LiveCaption"
+python3 scripts/word_latency.py
+"$app" --check-words "$PWD/.build/words/replay.wav" > .build/words/run.log
+python3 scripts/word_latency.py .build/words/run.log
+
+# Independent evaluation
+python3 scripts/word_latency.py --holdout
+"$app" --check-words "$PWD/.build/words/holdout/replay.wav" > .build/words/holdout/run.log
+python3 scripts/word_latency.py --holdout .build/words/holdout/run.log
+```
+
+Pass multiple logs from the same fixture to compare final text. Each log gets a per-word `.tsv` file. Keep the generated WAV and reference JSON together across runs. Audio, labels, and logs stay in the ignored `.build` folder.
+
+The Python script downloads [LibriSpeech audio and forced word alignments](https://huggingface.co/datasets/gilkeyio/librispeech-alignments/blob/main/README.md) and uses macOS afconvert. The development set uses six dev_clean and seven dev_other clips. The holdout uses ten test_clean and ten test_other clips. Each set runs as one continuous session. The script adds seeded, low-pass filtered noise at 12 dB signal-to-noise ratio to the “other” clips. This is a controlled stress test. Live sources may have overlapping speakers, music, or different accents.
+
+We measure from the estimated end of each word to the SwiftUI update that first contains it. The app feeds 16 kHz PCM at playback speed, after the point where system capture and conversion would run. The test excludes hardware capture and display scanout. The scorer aligns the last eight visible words to recent reference words that have started. It ignores case and punctuation and normalizes a few abbreviations. Alignment can be ambiguous for repeated words. Early matches count as zero delay in percentiles.
+
+The table includes all labeled words except unknown tokens in the deadline denominator. The 400 ms column requires that the match persist for at least 200 ms. The one-second column counts first matches. Percentiles include only matched words. Comparisons used Hex 3.8.1 with Parakeet Unified English on an M5 Pro. Version 0.2 used the same overlay logging instrumentation. These long runs preceded a final startup safeguard. When the first guess changes in the first second, the app now waits for two matching words or one stable isolated word. The six startup checks above cover that safeguard.
+
+| Playback | Matched | Sustained by 400 ms | Under 1 s | Median | 90th percentile | 95th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Development, 0.2 | 249/253 | 203/253 | 239/253 | 242 ms | 553 ms | 774 ms |
+| Development, 0.3 | 249/253 | 223/253 | 241/253 | 164 ms | 454 ms | 724 ms |
+| Clean development, 0.3 | 144/144 | 138/144 | 143/144 | 145 ms | 267 ms | 346 ms |
+| Noisy development, 0.3 | 105/109 | 85/109 | 98/109 | 195 ms | 724 ms | 1,058 ms |
+| Holdout, 0.3 | 489/498 | 457/498 | 481/498 | 161 ms | 323 ms | 459 ms |
+| Clean holdout, 0.3 | 271/272 | 265/272 | 270/272 | 152 ms | 278 ms | 328 ms |
+| Noisy holdout, 0.3 | 218/226 | 192/226 | 211/226 | 167 ms | 459 ms | 711 ms |
+
+The two development runs had identical final text with seven word edits per 253 scored words (2.8%). The separate 191-second holdout run had 18 edits per 498 words (3.6%). Nine reference words were never matched in the overlay. The longest measured delay was 2,855 ms. The scorer counts insertions, deletions and substitutions after normalization, allowing one arbitrary token per unknown label. This measure covers only the final transcript. Earlier drafts may contain errors that disappear.
 
 ### App and overlay
 
@@ -57,7 +95,7 @@ cat .build/audio-check.log
 
 Quit existing LiveCaption instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback.
 
-The app checks also report millisecond offsets from capture start. `sound` is the first batch with a peak above 0.001, `overlay` is the first SwiftUI caption appearance, and `native` is the first text event from the standard stream. A missing measurement is shown as −1. The live check generates the sentence before starting capture, launches afplay as a separate process, and measures the first appearance of “Welcome” from that launch. This includes player startup and output buffering. A local run measured 705 ms to “Welcome”, with first overlay text at 747 ms and the first native text at 2,246 ms from capture start. An earlier cold run using live speech synthesis took 2,022 ms from capture start, including synthesis startup. The measured result depends on source and model readiness.
+The app checks also report millisecond offsets from capture start. `sound` is the first batch with a peak above 0.001, `overlay` is the first SwiftUI caption appearance, and `native` is the first text event from the standard stream. A missing measurement is shown as −1. The live check generates the sentence before starting capture, launches afplay as a separate process, and measures the first appearance of “Welcome” from that launch. This includes player startup and output buffering. On version 0.3, a quiet desktop run measured 991 ms from player launch to “Welcome”. From capture start, sound arrived at 381 ms, overlay text at 1,024 ms, and the first native text at 2,377 ms. Two earlier attempts showed “Welcome” but failed the two-word final-text check. Another output process was active when we checked after the second failure. The system tap mixes all playback, so concurrent speech can interfere. The measured result depends on source and model readiness.
 
 ### Manual checks before publishing
 

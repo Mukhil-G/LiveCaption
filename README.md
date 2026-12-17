@@ -32,11 +32,13 @@ Subtitle time starts with the captured audio. Pausing or seeking a video won’t
 
 ## Fast previews
 
-For English audio, choose **Parakeet Unified English** in Hex and leave **Fast previews** on in LiveCaption. The app starts a second local Hex helper while the dashboard is open, loads the installed model, then checks short overlapping clips as you listen. Words appear after two consecutive decodes agree. The first words can still change as the model gets more context.
+For English audio, choose **Parakeet Unified English** in Hex and leave **Fast previews** on in LiveCaption. The app starts a second local Hex helper while the dashboard is open, loads the installed model, then checks short overlapping clips as you listen. The helper checks for new words as often as every 80 ms. A word must survive two passes. The last word gets extra time if it might still be incomplete. Previews can change as more speech arrives.
 
 The original Hex stream receives all the audio. It supplies final captions, timestamps, and exports. If the helper is unavailable, or you select another model or language, captions use the standard stream. Turn off Fast previews between sessions to save memory and energy. The toggle stops the helper without changing Hex’s settings.
 
-In a [paired benchmark](docs/RELEASE.md#preview-latency-and-transcript-parity) on an M5 Pro, all six clips produced first words in under a second with the model warm. Their final transcripts matched the standard stream. These timings measure the first readable preview. They don’t guarantee that every word will appear within a second. Cold model loading, background noise, accents, and hardware all affect performance.
+In a [startup benchmark](docs/RELEASE.md#preview-latency-and-transcript-parity) on an M5 Pro, all six clips produced first words in under a second with the model warm. Their final transcripts matched the standard stream. These timings measure the first readable preview. They don’t guarantee that every word will appear within a second. Cold model loading, background noise, accents, and hardware all affect performance.
+
+To measure speed during continuous speech, we [timed individual words in the overlay](docs/RELEASE.md#word-by-word-overlay-latency). On the same 98-second recording, version 0.3 displayed 223 of 253 reference words within 400 ms of their estimated ends, up from 203 in version 0.2. The saved text was identical. On a separate 191-second recording, 457 of 498 words appeared within 400 ms and stayed visible for at least 200 ms. Background noise can still cause delays of several seconds.
 
 ## Troubleshooting
 
