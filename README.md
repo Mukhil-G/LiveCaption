@@ -2,7 +2,7 @@
 
 Read live captions over videos, podcasts, livestreams, and calls on your Mac. LiveCaption captures the audio your apps play and uses [Hex](https://anoma.ly/hex/) to recognize speech locally. The floating bar works independently of a player’s built-in subtitles.
 
-<img src="docs/LiveCaption.png" width="510" alt="LiveCaption with Hex ready, Start captions, and Save transcript off">
+<img src="docs/LiveCaption.png" width="388" alt="LiveCaption with Hex ready, Start captions, and Save transcript off">
 
 **Live-only by default.** Captions disappear when you stop. Turn on **Save transcript** before starting if you want a copy of that session.
 
@@ -25,12 +25,14 @@ You need an Apple silicon Mac running macOS 15 or later, [Hex for Mac](https://a
 
 ## While watching
 
-The clock shows the current or last session duration. The meter displays the recent peak level in dBFS, with a floor at −60. It reads the same samples used for captions. The dashboard stays open during **Sample** so you can see both. Starting system captions hides the dashboard. Choose **Show LiveCaption** from the menu bar to see it again.
+<img src="docs/Overlay.png" width="495" alt="Monochrome floating caption with sample text">
+
+The clock shows the current or last session duration. The dashboard stays open during **Sample**. Starting system captions hides the dashboard. Choose **Show LiveCaption** from the menu bar to see it again.
 
 - Drag the caption bar to move it. Hover over it to adjust text size, open settings, or stop. Open **Settings** to adjust text size and background opacity. Drag a dial up or right to increase its value, or use the plus and minus buttons. Focus a dial to use the arrow keys, Home or End.
 - The menu bar’s caption bubble lets you start and stop, reopen the window, or enable **Click Through Captions** to reach controls behind the text. Turn click-through off in the same menu to drag again.
 - Drag the header or the blank margin to move the dashboard. Press **⌘ Return** to start or stop, **⌘ ,** for Settings and **⇧ ⌘ S** to toggle saving before a session. Closing the window leaves the app in the menu bar.
-- The overlay shows high-contrast text while the dashboard uses the Mac’s monospaced system font. Settings replace the meter in place. An opted-in transcript opens below the controls. Controls respect macOS Reduce Motion.
+- Captions use the same monospaced type as the dashboard on a translucent white background. Turn on Reduce Transparency in macOS for a solid background. Settings and opted-in transcripts expand below the controls. Controls respect Reduce Motion.
 
 ## Save one session
 

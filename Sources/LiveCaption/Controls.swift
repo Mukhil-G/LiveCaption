@@ -54,16 +54,30 @@ struct Setting: View {
 struct ToolButton: View {
   let title: String
   let icon: String
+  var iconOnly = false
   let action: () -> Void
   @State private var hover = false
+
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 7) {
-        Image(systemName: icon).frame(width: 16)
-        Text(title)
-      }.frame(width: 118, height: 34)
-        .background(Color.ink.opacity(hover ? 0.055 : 0), in: .rect(cornerRadius: 8))
-        .contentShape(Rectangle())
-    }.buttonStyle(Press()).onHover { hover = $0 }
+      HStack(spacing: 6) {
+        Image(systemName: icon).font(.system(size: 14)).frame(width: 16)
+        if !iconOnly { Text(title) }
+      }
+      .padding(.horizontal, 8).frame(height: 32)
+      .background(Color.ink.opacity(hover ? 0.055 : 0), in: .rect(cornerRadius: 8))
+      .contentShape(Rectangle())
+    }.buttonStyle(Press()).onHover { hover = $0 }.accessibilityLabel(title)
+  }
+}
+
+extension View {
+  func panel(opacity: Double = 1, floating: Bool = false) -> some View {
+    background {
+      let shape = RoundedRectangle(cornerRadius: 15)
+      shape.fill(Color.white.opacity(opacity))
+        .overlay { if floating { shape.strokeBorder(Color.rule) } }
+        .shadow(color: .black.opacity(floating ? 0.16 : 0.04), radius: floating ? 5 : 2, y: 1)
+    }
   }
 }

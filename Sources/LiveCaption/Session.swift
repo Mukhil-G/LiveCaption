@@ -78,8 +78,6 @@ final class Session {
   }
   var hint = ""
   var elapsed = 0
-  var level = 0.0
-  @ObservationIgnored var dashboardVisible = true
   var adjusting = false
   var size = UserDefaults.standard.object(forKey: "size") as? Double ?? 28 {
     didSet { UserDefaults.standard.set(size, forKey: "size") }
@@ -180,7 +178,6 @@ final class Session {
       saveTranscript = false
       if started { transcript.endSession() }
       phase = .idle
-      level = 0
       worker = nil
       hideOverlay()
       showWindow()
@@ -312,8 +309,6 @@ final class Session {
     // delivery cadence of the full stream.
     let tick = preview == nil ? 60 : 20
     var deadline = start
-    var peakWindow = 0.0
-    var lastLevelUpdate = start
     while !stopRequested {
       try Task.checkCancellation()
       if let listeningError { throw listeningError }
@@ -332,15 +327,6 @@ final class Session {
       cursor += samples.count
       elapsed = Int(start.duration(to: .now).components.seconds)
       let peak = Double(samples.reduce(Float.zero) { max($0, abs($1)) })
-      peakWindow = max(peakWindow, peak)
-      if ContinuousClock.now - lastLevelUpdate >= .milliseconds(65) {
-        // Peak of the input frames, relative to full scale. No audio tap while idle.
-        if dashboardVisible && !adjusting {
-          level = min(1, max(0, 1 + 20 * log10(max(peakWindow, 0.001)) / 60))
-        }
-        peakWindow = 0
-        lastLevelUpdate = .now
-      }
       if peak > 0.001 {
         lastSound = .now
         if firstSoundMS == nil { firstSoundMS = measuredMS }

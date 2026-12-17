@@ -14,10 +14,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   private var panel: NSPanel?
   private var item: NSStatusItem!
 
-  func windowDidChangeOcclusionState(_ notification: Notification) {
-    session.dashboardVisible = window.occlusionState.contains(.visible)
-  }
-
   static func main() {
     let application = NSApplication.shared
     let delegate = App()
@@ -104,7 +100,33 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       Task { await checkSystemAudio() }
     }
     #if DEBUG
-      if CommandLine.arguments.contains("--check-private") {
+      if CommandLine.arguments.contains("--check-layout") {
+        Task {
+          try? await Task.sleep(for: .milliseconds(500))
+          snapshot(window, "welcome")
+          session.adjusting = true
+          session.demo = true
+          session.caption = "Drag captions anywhere."
+          showOverlay()
+          guard let panel else { exit(1) }
+          let font = NSFont.monospacedSystemFont(ofSize: session.size, weight: .medium)
+          let text = (session.caption as NSString).size(withAttributes: [.font: font])
+          panel.setContentSize(NSSize(width: ceil(text.width) + 96, height: ceil(text.height) + 84))
+          try? await Task.sleep(for: .milliseconds(300))
+          snapshot(window, "settings")
+          snapshot(panel, "caption")
+          for size in [16.0, 28.0, 52.0] {
+            let font = NSFont.monospacedSystemFont(ofSize: size, weight: .medium)
+            for width in [320.0, 836.0] {
+              let sample = String(repeating: "Welcome 👋 こんにちは café ", count: 25) + "end"
+              let lines = Overlay.tail(sample, font: font, width: width)
+              guard lines.hasSuffix("end"), lines.split(separator: "\n").count == 3 else { exit(1) }
+            }
+          }
+          print("Overlay layout check passed")
+          exit(0)
+        }
+      } else if CommandLine.arguments.contains("--check-private") {
         Task {
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "welcome")
@@ -120,6 +142,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             appeared && session.message == nil && !session.active
             && session.transcript.text.isEmpty && session.caption.isEmpty
             && session.displayDraft.isEmpty && !session.hasTranscript && !session.saveTranscript
+          if let message = session.message { print(message) }
           print(passed ? "Live-only check passed" : "Live-only check failed")
           exit(passed ? 0 : 1)
         }
@@ -282,7 +305,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   private func showOverlay() {
     let screen = (window.screen ?? NSScreen.main)?.visibleFrame ?? window.frame
     let width = min(900, screen.width - 32)
-    let frame = NSRect(x: screen.midX - width / 2, y: screen.minY + 54, width: width, height: 280)
+    let frame = NSRect(x: screen.midX - width / 2, y: screen.minY + 54, width: width, height: 320)
     let panel = NSPanel(
       contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered, defer: false)

@@ -3,78 +3,75 @@ import SwiftUI
 struct Overlay: View {
   let session: Session
   @State private var hover = false
-  @Environment(\.accessibilityReduceMotion) var reduced
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.accessibilityReduceTransparency) private var opaque
 
   var body: some View {
     GeometryReader { frame in
-      let size = session.size
-      let lines = Self.tail(session.caption, size: size, width: frame.size.width - 54)
+      let font = NSFont.monospacedSystemFont(ofSize: session.size, weight: .medium)
+      let lines = Self.tail(session.caption, font: font, width: frame.size.width - 64)
+      let opacity = opaque ? 1 : session.opacity
       VStack(spacing: 6) {
-        if hover {
-          HStack(spacing: 16) {
-            Image(systemName: "arrow.up.and.down.and.arrow.left.and.right").foregroundStyle(
-              Color.white)
-            Text(session.status).foregroundStyle(Color.white)
-            Button {
-              session.size = max(16, size - 2)
-            } label: {
-              Image(systemName: "textformat.size.smaller")
-            }.help("Smaller text")
-            Button {
-              session.size = min(52, size + 2)
-            } label: {
-              Image(systemName: "textformat.size.larger")
-            }.help("Larger text")
-            Button {
-              session.adjusting = true
-              session.showWindow()
-            } label: {
-              Image(systemName: "slider.horizontal.3")
-            }.help("Caption settings")
-            Button {
-              session.stop()
-            } label: {
-              Label("Stop", systemImage: "stop.fill")
-            }
-          }
-          .buttonStyle(Press()).font(.mono(13))
-          .padding(.horizontal, 16).padding(.vertical, 9)
-          .background(Color.ink, in: .rect(cornerRadius: 9))
-          .transition(.opacity)
-        }
+        if hover { controls.transition(.opacity) }
         Group {
           if lines.isEmpty {
-            HStack(spacing: 10) {
-              Image(systemName: "waveform").foregroundStyle(Color.white)
+            HStack(spacing: 8) {
+              Image(systemName: "captions.bubble.fill")
               Text(session.hint)
-            }.font(.system(size: 16, weight: .medium))
+            }.font(.mono(14, .medium))
           } else {
-            Text(lines)
-              .onChange(of: lines, initial: true) { _, _ in session.displayedCaption(lines) }
-              .font(.system(size: size, weight: .semibold))
+            Text(verbatim: lines)
+              .font(Font(font))
               .multilineTextAlignment(.center).lineSpacing(3)
               .fixedSize(horizontal: false, vertical: true)
+              .onChange(of: lines, initial: true) { _, _ in session.displayedCaption(lines) }
           }
         }
-        .padding(.horizontal, 19).padding(.vertical, 10)
-        .background(.black.opacity(session.opacity), in: .rect(cornerRadius: 8))
+        .shadow(color: .white.opacity(max(0, 1 - opacity * 1.5)), radius: 1)
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .panel(opacity: opacity, floating: true)
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
       }
-      .foregroundStyle(.white)
+      .foregroundStyle(Color.ink)
       .contentShape(Rectangle())
-      .onHover { hover = $0 }
-      .animation(reduced ? nil : .quint(hover ? 0.18 : 0.12), value: hover)
+      .onHover { value in
+        withAnimation(reduced ? nil : .quint(0.12)) { hover = value }
+      }
+      .padding(10)
       .frame(width: frame.size.width, height: frame.size.height, alignment: .bottom)
     }
   }
 
-  // Lay out complete lines, retaining the newest words even in long segments.
-  static func tail(_ text: String, size: Double, width: Double) -> String {
+  private var controls: some View {
+    HStack(spacing: 2) {
+      ToolButton(title: "Smaller text", icon: "textformat.size.smaller", iconOnly: true) {
+        session.size = max(16, session.size - 2)
+      }.disabled(session.size <= 16).help("Smaller text")
+      ToolButton(title: "Larger text", icon: "textformat.size.larger", iconOnly: true) {
+        session.size = min(52, session.size + 2)
+      }.disabled(session.size >= 52).help("Larger text")
+      ToolButton(title: "Caption settings", icon: "slider.horizontal.3", iconOnly: true) {
+        session.adjusting = true
+        session.showWindow()
+      }.help("Caption settings")
+      Rectangle().fill(Color.rule).frame(width: 1, height: 16).padding(.horizontal, 5)
+      Button {
+        session.stop()
+      } label: {
+        Image(systemName: "stop.fill").font(.system(size: 11))
+          .foregroundStyle(.white).frame(width: 26, height: 26)
+          .background(Color.ink, in: Circle())
+      }.buttonStyle(Press()).accessibilityLabel("Stop captions").help("Stop captions")
+    }
+    .padding(.leading, 3).padding(.trailing, 7).padding(.vertical, 2)
+    .panel(floating: true)
+  }
+
+  // Use the same font for line breaking and drawing so large text keeps the latest words.
+  static func tail(_ text: String, font: NSFont, width: Double) -> String {
     let string = String(text.suffix(600)).replacingOccurrences(of: "\n", with: " ")
-    let attributed = NSAttributedString(
-      string: string,
-      attributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)])
+    let attributed = NSAttributedString(string: string, attributes: [.font: font])
     let typesetter = CTTypesetterCreateWithAttributedString(attributed)
     var start = 0
     var lines: [String] = []

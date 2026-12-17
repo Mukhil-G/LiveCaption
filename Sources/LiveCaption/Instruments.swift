@@ -39,64 +39,10 @@ struct SessionClock: View {
         x += pitch * CGFloat(cols + 2)
       }
     }
-    .frame(height: 38)
+    .frame(width: 144, height: 27)
     .accessibilityElement(children: .ignore)
     .accessibilityAddTraits(.isStaticText)
     .accessibilityLabel("Elapsed time").accessibilityValue(time)
-  }
-}
-
-struct AudioMeter: View {
-  let session: Session
-  @Environment(\.accessibilityReduceMotion) private var reduced
-
-  var body: some View {
-    let level = session.level
-    GeometryReader { proxy in
-      let width = proxy.size.width
-      let height = proxy.size.height
-      let radius = min(width * 0.51, height - 30)
-      let center = CGPoint(x: width / 2, y: height - 5)
-      ZStack {
-        Canvas { context, size in
-          let start = -0.895
-          func point(_ fraction: Double, _ length: Double) -> CGPoint {
-            let angle = start * (1 - 2 * fraction)
-            return CGPoint(x: center.x + sin(angle) * length, y: center.y - cos(angle) * length)
-          }
-          for tick in 0...50 {
-            let fraction = Double(tick) / 50
-            let major = tick % 10 == 0
-            let p = point(fraction, radius)
-            let r: Double = major ? 1.75 : 1.28
-            let dot = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
-            let lit = fraction <= level && level > 0
-            context.fill(Path(ellipseIn: dot), with: .color(.ink.opacity(lit || major ? 1 : 0.24)))
-            if major {
-              let number = tick * 6 / 5 - 60
-              context.draw(
-                Text(String(number)).font(.mono(10)).foregroundColor(.muted),
-                at: point(fraction, radius + 15))
-            }
-          }
-          context.draw(
-            Text("LEVEL").font(.mono(12, .medium)).foregroundColor(.ink),
-            at: CGPoint(x: width / 2, y: height * 0.55))
-          context.draw(
-            Text("dBFS").font(.mono(10)).foregroundColor(.muted),
-            at: CGPoint(x: 13, y: height - 12), anchor: .bottomLeading)
-        }
-        // Rotate around the pivot, with a short return when the signal fades.
-        Rectangle().fill(Color.ink).frame(width: 1.65, height: radius + 5)
-          .rotationEffect(.radians(-0.895 + 1.79 * level), anchor: .bottom)
-          .position(x: center.x, y: center.y - (radius + 5) / 2)
-          .animation(reduced ? nil : .easeOut(duration: 0.105), value: level)
-        Circle().fill(Color.ink).frame(width: 8, height: 8).position(center)
-      }
-    }
-    .accessibilityElement(children: .ignore).accessibilityAddTraits(.isStaticText)
-    .accessibilityLabel(session.active && session.demo ? "Sample audio peak" : "System audio peak")
-    .accessibilityValue(level > 0 ? "\(Int((60 * level - 60).rounded())) dBFS" : "Silent")
   }
 }
 

@@ -78,6 +78,8 @@ The two development runs had identical final text with seven word edits per 253 
 
 ### App and overlay
 
+Run `swift build && .build/debug/LiveCaption --check-layout` for a visual check without using a live stream. It writes dashboard, settings and sample caption snapshots to `.build/` and checks that the latest words stay visible at three text sizes on narrow and wide displays.
+
 ```sh
 swift build
 "$(swift build --show-bin-path)/LiveCaption" --check-private
