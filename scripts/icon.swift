@@ -20,14 +20,23 @@ for side in [16, 32, 128, 256, 512] {
     NSColor(white: 0, alpha: 0.12).setStroke()
     base.lineWidth = 5
     base.stroke()
+    // A caption bubble with two rows of the dashboard's dot-matrix display.
     ink.setFill()
-    for (column, row, length) in [(0, 1, 1), (1, 0, 2), (3, 1, 1), (4, 0, 2), (6, 1, 1)] {
-      let block = NSRect(x: 176 + column * 96, y: 512 - row * 96, width: length * 96, height: 96)
-      NSBezierPath(roundedRect: block, xRadius: 5, yRadius: 5).fill()
+    let bubble = NSBezierPath(
+      roundedRect: NSRect(x: 196, y: 315, width: 632, height: 452),
+      xRadius: 110, yRadius: 110)
+    bubble.move(to: CGPoint(x: 319, y: 348))
+    bubble.line(to: CGPoint(x: 319, y: 222))
+    bubble.line(to: CGPoint(x: 507, y: 348))
+    bubble.close()
+    bubble.fill()
+    NSColor.white.setFill()
+    for (row, columns) in [(0, [0, 1, 2, 4, 5, 6, 7, 8]), (1, [0, 1, 2, 3, 4, 6, 7, 8])] {
+      for column in columns {
+        let dot = NSRect(x: 285 + 52 * column, y: 568 - row * 92, width: 38, height: 38)
+        NSBezierPath(ovalIn: dot).fill()
+      }
     }
-    // The small signal lamp echoes the connected state in the dashboard.
-    NSColor(srgbRed: 0.49, green: 0.94, blue: 0.29, alpha: 1).setFill()
-    NSBezierPath(ovalIn: NSRect(x: 756, y: 728, width: 92, height: 92)).fill()
     let suffix = scale == 1 ? "" : "@2x"
     let name = "icon_\(side)x\(side)\(suffix).png"
     try rep.representation(using: .png, properties: [:])!.write(to: directory.appending(path: name))

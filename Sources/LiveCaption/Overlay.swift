@@ -26,6 +26,7 @@ struct Overlay: View {
               Image(systemName: "textformat.size.larger")
             }.help("Larger text")
             Button {
+              session.adjusting = true
               session.showWindow()
             } label: {
               Image(systemName: "slider.horizontal.3")
@@ -38,7 +39,7 @@ struct Overlay: View {
           }
           .buttonStyle(Press()).font(.mono(13))
           .padding(.horizontal, 16).padding(.vertical, 9)
-          .background(Color.ink)
+          .background(Color.ink, in: .rect(cornerRadius: 9))
           .transition(.opacity)
         }
         Group {
@@ -56,7 +57,7 @@ struct Overlay: View {
           }
         }
         .padding(.horizontal, 19).padding(.vertical, 10)
-        .background(.black.opacity(session.opacity))
+        .background(.black.opacity(session.opacity), in: .rect(cornerRadius: 8))
         .contentShape(Rectangle())
         .gesture(WindowDragGesture())
       }

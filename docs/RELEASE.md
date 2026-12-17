@@ -84,7 +84,7 @@ swift build
 "$(swift build --show-bin-path)/LiveCaption" --check-demo
 ```
 
-Both checks use synthesized speech and capture only the app’s own views. `--check-private` starts with default settings, waits for a caption, stops, and fails if any draft, overlay text or transcript remains. `--check-demo` opts in for the sample, checks that the transcript is available and that the switch resets, and writes welcome.png, overlay.png and transcript.png in `.build/`. The timed replay also opts in for its fixture.
+Both checks use synthesized speech and capture only the app’s own views. `--check-private` starts with default settings, waits for a caption, stops, and fails if any draft, overlay text or transcript remains. `--check-demo` opts in for the sample, checks that the transcript is available and that the switch resets, and writes welcome.png, playing.png, overlay.png and transcript.png in `.build/`. The timed replay also opts in for its fixture.
 
 ### Real system audio
 
@@ -103,7 +103,7 @@ The app checks also report millisecond offsets from capture start. `sound` is th
 - Check the permission prompt on a clean account, denial, and recovery after allowing capture.
 - Play a long video in a browser and a native player. Check full screen, multiple displays, headphones, and sleep/wake. Verify resume by restarting the session after output changes.
 - Confirm **Save transcript** is off at launch. Stop a live-only session and check that the overlay and text disappear. Enable saving, run a second session, cancel the file dialog, and confirm the text can still be exported. Verify a new session defaults to off.
-- Test the settings scales with the pointer, keyboard and VoiceOver. Check Reduce Motion, the menu-bar controls, and the close and minimize buttons.
+- Test the settings dials with the pointer, keyboard and VoiceOver. Check Reduce Motion, the menu-bar controls, and the close and minimize buttons.
 - Check overlay drag, click-through, Stop, copy, and all three export formats. Load SRT and VTT in a player and review cue timing.
 - Close Hex mid-stream and confirm a clear error. Reopen it, then start again.
 - Review any screenshots for personal data. Never include Hex discovery files, tokens, or real session recordings in issues.

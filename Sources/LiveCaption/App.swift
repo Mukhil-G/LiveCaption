@@ -14,6 +14,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
   private var panel: NSPanel?
   private var item: NSStatusItem!
 
+  func windowDidChangeOcclusionState(_ notification: Notification) {
+    session.dashboardVisible = window.occlusionState.contains(.visible)
+  }
+
   static func main() {
     let application = NSApplication.shared
     let delegate = App()
@@ -43,7 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
       backing: .buffered, defer: false)
     window.title = "LiveCaption"
     window.appearance = NSAppearance(named: .aqua)
-    window.backgroundColor = NSColor(Color.paper)
+    window.backgroundColor = NSColor(white: 0.925, alpha: 1)
     window.hasShadow = true
     window.isReleasedWhenClosed = false
     window.isRestorable = false
@@ -58,7 +62,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     session.hideOverlay = { [weak self] in
       self?.panel?.orderOut(nil)
       self?.panel = nil
-      self?.item.button?.contentTintColor = nil
+      self?.item.button?.image = NSImage(
+        systemSymbolName: "captions.bubble", accessibilityDescription: "LiveCaption")
     }
     session.showAbout = { [weak self] in self?.about() }
     session.showWindow = { [weak self] in self?.show() }
@@ -142,6 +147,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
           session.start(demo: true)
           try? await Task.sleep(for: .seconds(7))
           if let panel { snapshot(panel, "overlay") }
+          snapshot(window, "playing")
           for _ in 1...25 where session.active { try? await Task.sleep(for: .seconds(1)) }
           try? await Task.sleep(for: .seconds(1))
           snapshot(window, "transcript")
@@ -294,8 +300,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     view.sizingOptions = []
     panel.contentView = view
     self.panel = panel
-    item.button?.contentTintColor = .systemBlue
-    window.orderOut(nil)
+    item.button?.image = NSImage(
+      systemSymbolName: "captions.bubble.fill", accessibilityDescription: "Stop captions")
+    if !session.demo { window.orderOut(nil) }
     panel.orderFrontRegardless()
   }
 }
