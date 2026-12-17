@@ -112,7 +112,7 @@ final class Session {
     guard !active else { return }
     guard
       NSApp.windows.contains(where: {
-        $0.isVisible && !$0.isMiniaturized && $0.title == "Typewake"
+        $0.isVisible && !$0.isMiniaturized && $0.title == "LiveCaption"
       })
     else {
       service = nil
@@ -404,7 +404,7 @@ final class Session {
     process.executableURL = URL(fileURLWithPath: "/usr/bin/say")
     process.arguments = [
       "-o", file.path, "-r", "160",
-      "Welcome to Typewake. This is a sample of how captions appear while you watch a video. You can drag the captions anywhere on your screen.",
+      "Welcome to Live Caption. This is a sample of how captions appear while you watch a video. You can drag the captions anywhere on your screen.",
     ]
     try process.run()
     process.waitUntilExit()
@@ -415,7 +415,7 @@ final class Session {
     guard hasTranscript else { return }
     let panel = NSSavePanel()
     let timestamp = Date.now.ISO8601Format().replacingOccurrences(of: ":", with: "-")
-    panel.nameFieldStringValue = "Typewake-\(timestamp).\(format.rawValue)"
+    panel.nameFieldStringValue = "LiveCaption-\(timestamp).\(format.rawValue)"
     panel.allowedContentTypes = [UTType(filenameExtension: format.rawValue) ?? .plainText]
     guard panel.runModal() == .OK, let url = panel.url else { return }
     do {

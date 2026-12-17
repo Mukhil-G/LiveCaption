@@ -93,7 +93,7 @@ public final class SystemAudio {
     guard let ring = ringCreate() else { throw CaptionError("Couldn’t allocate audio buffers.") }
     self.ring = ring
     let description = CATapDescription(monoGlobalTapButExcludeProcesses: [])
-    description.name = "Typewake"
+    description.name = "LiveCaption"
     description.isPrivate = true
     description.muteBehavior = .unmuted
     try check(AudioHardwareCreateProcessTap(description, &tap))
@@ -110,8 +110,8 @@ public final class SystemAudio {
     }
     resampler = try Resampler(rate: format.mSampleRate)
     let spec: [String: Any] = [
-      kAudioAggregateDeviceNameKey: "Typewake",
-      kAudioAggregateDeviceUIDKey: "typewake.\(UUID().uuidString)",
+      kAudioAggregateDeviceNameKey: "LiveCaption",
+      kAudioAggregateDeviceUIDKey: "livecaption.\(UUID().uuidString)",
       kAudioAggregateDeviceIsPrivateKey: true,
       kAudioAggregateDeviceTapAutoStartKey: true,
       kAudioAggregateDeviceTapListKey: [
@@ -129,7 +129,7 @@ public final class SystemAudio {
   private func check(_ status: OSStatus) throws {
     guard status == noErr else {
       throw CaptionError(
-        "Can’t capture audio (\(status)). Allow Typewake in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app."
+        "Can’t capture audio (\(status)). Allow LiveCaption in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen the app."
       )
     }
   }

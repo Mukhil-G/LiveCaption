@@ -15,13 +15,13 @@ jobs:
         run: ./scripts/build.sh
       - name: Verify package identity, license and signature
         run: |
-          ditto -x -k dist/Typewake-macOS.zip "$RUNNER_TEMP/package"
-          app="$RUNNER_TEMP/package/Typewake.app"
+          ditto -x -k dist/LiveCaption-macOS.zip "$RUNNER_TEMP/package"
+          app="$RUNNER_TEMP/package/LiveCaption.app"
           plist="$app/Contents/Info.plist"
-          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.mukhil-g.typewake
-          test "$(plutil -extract CFBundleExecutable raw "$plist")" = Typewake
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = io.github.mukhil-g.livecaption
+          test "$(plutil -extract CFBundleExecutable raw "$plist")" = LiveCaption
           test "$(plutil -extract LSMultipleInstancesProhibited raw "$plist")" = true
-          test -x "$app/Contents/MacOS/Typewake"
+          test -x "$app/Contents/MacOS/LiveCaption"
           cmp LICENSE "$app/Contents/Resources/LICENSE.txt"
           codesign --verify --strict "$app"
           bash -n scripts/release.sh

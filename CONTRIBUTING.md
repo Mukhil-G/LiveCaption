@@ -1,6 +1,6 @@
-# Contributing to Typewake
+# Contributing to LiveCaption
 
-Build on an Apple silicon Mac with macOS 15 or later and Xcode with Swift 6. Typewake uses SwiftUI and AppKit, with a small C ring buffer for the Core Audio callback. You can run the offline checks without Hex or audio capture permission.
+Build on an Apple silicon Mac with macOS 15 or later and Xcode with Swift 6. LiveCaption uses SwiftUI and AppKit, with a small C ring buffer for the Core Audio callback. You can run the offline checks without Hex or audio capture permission.
 
 ```sh
 swift test

@@ -6,12 +6,12 @@ bin="$(swift build -c release --show-bin-path)"
 mkdir -p dist .build
 work="$(mktemp -d .build/package.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
-app="$work/Typewake.app"
+app="$work/LiveCaption.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/AppIcon.iconset"
 plutil -lint Resources/Info.plist
 cp Resources/Info.plist "$app/Contents/"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
-strip -S -x -o "$app/Contents/MacOS/Typewake" "$bin/Typewake"
+strip -S -x -o "$app/Contents/MacOS/LiveCaption" "$bin/LiveCaption"
 swift scripts/icon.swift "$work/AppIcon.iconset"
 iconutil -c icns "$work/AppIcon.iconset" -o "$app/Contents/Resources/AppIcon.icns"
 if [[ -n "${SIGNING_IDENTITY:-}" && "$SIGNING_IDENTITY" != "-" ]]; then
@@ -20,9 +20,9 @@ else
   codesign --force --options runtime --sign - "$app"
 fi
 codesign --verify --strict "$app"
-ditto -c -k --keepParent "$app" "$work/Typewake-macOS.zip"
-mkdir -p dist/Typewake.app
-rsync -a --delete "$app/" dist/Typewake.app/
-mv "$work/Typewake-macOS.zip" dist/
-codesign --verify --strict dist/Typewake.app
-echo "Built dist/Typewake.app and dist/Typewake-macOS.zip"
+ditto -c -k --keepParent "$app" "$work/LiveCaption-macOS.zip"
+mkdir -p dist/LiveCaption.app
+rsync -a --delete "$app/" dist/LiveCaption.app/
+mv "$work/LiveCaption-macOS.zip" dist/
+codesign --verify --strict dist/LiveCaption.app
+echo "Built dist/LiveCaption.app and dist/LiveCaption-macOS.zip"

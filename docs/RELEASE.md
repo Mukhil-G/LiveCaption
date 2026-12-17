@@ -45,7 +45,7 @@ The debug app can replay timed speech through the real caption window. Keep Fast
 ```sh
 python3 -B scripts/test_word_latency.py
 swift build
-app="$(swift build --show-bin-path)/Typewake"
+app="$(swift build --show-bin-path)/LiveCaption"
 python3 scripts/word_latency.py
 "$app" --check-words "$PWD/.build/words/replay.wav" > .build/words/run.log
 python3 scripts/word_latency.py .build/words/run.log
@@ -78,12 +78,12 @@ The two development runs had identical final text with seven word edits per 253 
 
 ### App and overlay
 
-Run `swift build && .build/debug/Typewake --check-layout` for a visual check without using a live stream. It writes dashboard, settings and sample caption snapshots to `.build/` and checks that the latest words stay visible at three text sizes on narrow and wide displays.
+Run `swift build && .build/debug/LiveCaption --check-layout` for a visual check without using a live stream. It writes dashboard, settings and sample caption snapshots to `.build/` and checks that the latest words stay visible at three text sizes on narrow and wide displays.
 
 ```sh
 swift build
-"$(swift build --show-bin-path)/Typewake" --check-private
-"$(swift build --show-bin-path)/Typewake" --check-demo
+"$(swift build --show-bin-path)/LiveCaption" --check-private
+"$(swift build --show-bin-path)/LiveCaption" --check-demo
 ```
 
 Both checks use synthesized speech and capture only the app’s own views. `--check-private` starts with default settings, waits for a caption, stops, and fails if any draft, overlay text or transcript remains. `--check-demo` opts in for the sample, checks that the transcript is available and that the switch resets, and writes welcome.png, opt-in.png, playing.png, overlay.png and transcript.png in `.build/`. The timed replay also opts in for its fixture.
@@ -92,11 +92,11 @@ Both checks use synthesized speech and capture only the app’s own views. `--ch
 
 ```sh
 ./scripts/build.sh
-open -W --stdout "$PWD/.build/audio-check.log" dist/Typewake.app --args --check-system-audio
+open -W --stdout "$PWD/.build/audio-check.log" dist/LiveCaption.app --args --check-system-audio
 cat .build/audio-check.log
 ```
 
-Quit existing Typewake instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback.
+Quit existing LiveCaption instances first. This explicit test opens a real audio tap, plays a short spoken sentence, stops automatically, and checks two expected words. It prints pass/fail or the error without logging the captured transcript. Allow system audio access if prompted. Use a quiet desktop with no unrelated playback.
 
 The app checks also report millisecond offsets from capture start. `sound` is the first batch with a peak above 0.001, `overlay` is the first SwiftUI caption appearance, and `native` is the first text event from the standard stream. A missing measurement is shown as −1. The live check generates the sentence before starting capture, launches afplay as a separate process, and measures the first appearance of “Welcome” from that launch. This includes player startup and output buffering. On version 0.3, a quiet desktop run measured 991 ms from player launch to “Welcome”. From capture start, sound arrived at 381 ms, overlay text at 1,024 ms, and the first native text at 2,377 ms. Two earlier attempts showed “Welcome” but failed the two-word final-text check. Another output process was active when we checked after the second failure. The system tap mixes all playback, so concurrent speech can interfere. The measured result depends on source and model readiness.
 
@@ -113,7 +113,7 @@ The app checks also report millisecond offsets from capture start. `sound` is th
 
 ## Packaging
 
-The build script creates an ad hoc signed `dist/Typewake.app` and `dist/Typewake-macOS.zip`. This is for local development. The default ZIP has no Developer ID signature or Apple notarization. Rebuilding can cause macOS to ask for permission again.
+The build script creates an ad hoc signed `dist/LiveCaption.app` and `dist/LiveCaption-macOS.zip`. This is for local development. The default ZIP has no Developer ID signature or Apple notarization. Rebuilding can cause macOS to ask for permission again.
 
 ### Source release
 
@@ -125,7 +125,7 @@ Use a clean checkout on Apple silicon with an Apple Developer ID Application ide
 
 ```sh
 export SIGNING_IDENTITY='Developer ID Application: YOUR NAME (TEAMID)'
-export NOTARY_PROFILE='Typewake'
+export NOTARY_PROFILE='LiveCaption'
 ./scripts/release.sh
 ```
 
